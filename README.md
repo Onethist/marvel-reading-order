@@ -8,8 +8,11 @@ Build reading orders for Marvel comics, and explore who made them. Two static pa
 
 **Reading order builder** (`index.html`)
 - Search issues by title, browse a whole series, or load everything a creator worked on.
+- **Big events in one click.** Starter chips for Hickman's run, Civil War, House of X and Secret Wars, plus 15 more under "More big events" (Infinity Gauntlet, House of M, Annihilation, Siege, Fear Itself, Avengers Vs. X-Men, Age of Ultron, Original Sin, War of the Realms, King in Black and others). Each loads the core series and its main tie-in series together.
 - Add issues to a list. It stays sorted by release date, or switch to manual order.
 - Tick off issues you have read, with a "Continue reading" shortcut to the next one.
+- **Cover thumbnails** in the list. They load as rows scroll into view, one request each, and are remembered in your browser, so each cover is fetched once. They stay under about 40 of the API's 60 requests per minute so searches are never starved. Untick Covers to turn them off.
+- **Pace plan.** Tell it how many issues you read per day or week and it works out a schedule for the issues you have not read yet, with a finish date. Download it as an `.ics` file for Google Calendar, Apple Calendar or Outlook, or copy it as text.
 - A "Where to read" panel for each issue: Marvel Unlimited, library apps, shops and collected editions.
 - **Share a list with a link.** Export / import > Copy share link. The whole list is packed into the link itself (about 1.5 KB for 100 issues), so there is no server and nothing is uploaded. Whoever opens it is asked whether to import a copy, and can name it. On phones it opens the native share sheet.
 - Export as Markdown, CSV or JSON, and import JSON back. Keep several named lists.

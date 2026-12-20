@@ -159,6 +159,24 @@ dialog::backdrop{background:rgba(22,19,15,.55)}
 .toast{background:var(--ink);color:#fff;padding:9px 14px;display:flex;gap:14px;align-items:center;border-left:5px solid var(--gold);box-shadow:3px 3px 0 rgba(0,0,0,.25)}
 .toast button{background:none;border:1px solid #fff;color:#fff;padding:1px 9px;font-weight:600}
 .skeleton{color:var(--muted)}
+details.more{margin-top:2px}
+details.more>summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--red-d);margin:4px 0 8px;list-style:none}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:' \25be'}
+details.more[open]>summary::after{content:' \25b4'}
+.thumb{width:36px;height:54px;padding:0;border:1px solid var(--line);background:#e9e4d6 center/cover no-repeat;display:block}
+.thumb.has{border-color:var(--ink)}
+ol#list.covers .row{grid-template-columns:30px 14px 22px 36px minmax(0,1fr) auto}
+.planform{display:flex;flex-wrap:wrap;gap:10px 18px;margin:10px 0;align-items:center;font-size:14px}
+.planform label{display:flex;gap:8px;align-items:center}
+.planform input,.planform select{border:2px solid var(--ink);background:#fff;padding:6px 8px;border-radius:0}
+.planform input[type=number]{width:76px}
+.plan-sum{font-weight:600;margin:8px 0;padding:8px 10px;background:#fff6cf;border-left:5px solid var(--gold)}
+ol.plan{list-style:none;margin:8px 0;padding:0;max-height:38vh;overflow:auto;border:2px solid var(--ink)}
+ol.plan li{padding:7px 10px;border-top:1px dotted var(--line);display:grid;gap:1px;min-width:0}
+ol.plan li:first-child{border-top:0}
+ol.plan li b{font-size:13px}
+ol.plan li small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mnav{display:none}
 .fdet>summary{display:none}
 @media (max-width:980px){
@@ -205,6 +223,8 @@ dialog::backdrop{background:rgba(22,19,15,.55)}
   .row{grid-template-columns:28px 30px minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px}
   .row .handle{display:none}
   .row input[type=checkbox]{width:26px;height:26px}
+  ol#list.covers .row{grid-template-columns:28px 30px 36px minmax(0,1fr) auto}
+  ol.plan{max-height:34vh}
   .tt{white-space:normal;font-size:15px}
   .acts{justify-content:flex-end;gap:6px}
   ol#list.manual .acts{grid-column:1 / -1}
@@ -272,6 +292,7 @@ footer.site a{color:var(--red-d)}
     <div class="ltools">
       <label><input type="checkbox" id="autosort"> Keep sorted by release date</label>
       <label><input type="checkbox" id="hideread"> Hide read</label>
+      <label title="Small cover thumbnails. Each one costs one API request the first time, then it is remembered."><input type="checkbox" id="showcovers"> Covers</label>
       <a class="btn sm" id="btn-next" target="_blank" rel="noopener" style="text-decoration:none;display:none">Continue reading ↗</a>
       <details class="menu">
         <summary>Export / import</summary>
@@ -284,6 +305,7 @@ footer.site a{color:var(--red-d)}
           <label class="btn ghost sm" style="display:block;margin:0">Import .json<input type="file" id="import" accept="application/json,.json" hidden></label>
         </div>
       </details>
+      <button class="btn ghost sm" id="btn-plan">Pace plan</button>
       <button class="btn ghost sm" id="btn-clear">Clear</button>
     </div>
     <ol id="list"></ol>
@@ -297,6 +319,19 @@ footer.site a{color:var(--red-d)}
 </nav>
 
 <dialog id="detail"><div class="dbody" id="detailbody"></div></dialog>
+<dialog id="plan"><div class="dbody">
+  <button class="btn ghost sm dclose" data-act="close">Close</button>
+  <h3>Reading pace plan</h3>
+  <p class="hint">Spreads the issues you have not read yet across the calendar, in list order.</p>
+  <div class="planform">
+    <label>I read <input type="number" id="plan-n" min="1" max="200" value="5" inputmode="numeric"> issues per
+      <select id="plan-unit"><option value="day">day</option><option value="week">week</option></select></label>
+    <label>Starting <input type="date" id="plan-start"></label>
+  </div>
+  <div class="plan-sum" id="plan-sum" role="status"></div>
+  <ol class="plan" id="plan-list"></ol>
+  <div class="dactions"><button class="btn" id="plan-ics">Add to calendar (.ics)</button><button class="btn ghost" id="plan-copy">Copy as text</button></div>
+</div></dialog>
 <dialog id="ask"><form method="dialog" id="askform">
   <h3 id="asktitle"></h3><p class="hint" id="askmsg"></p>
   <input id="askinput" type="text" maxlength="80">
@@ -446,13 +481,51 @@ const finder = {
   open: new Map(),
   shown: new Map()
 };
+// Big events: label, then the series that make up the core story (tie-in series come in the same load).
+const EVENTS = [
+  ['Infinity Gauntlet saga (1991\u201393)', [2023, 2024, 6673]],
+  ['House of M (2005)', [855]],
+  ['Annihilation to Thanos Imperative (2006\u201310)', [3613, 3061, 9950]],
+  ['World War Hulk (2007)', [2400]],
+  ['Secret Invasion (2008)', [4423]],
+  ['Siege (2010)', [9057, 9178]],
+  ['Chaos War (2010)', [11854]],
+  ['Fear Itself + tie-ins (2011)', [13691, 14804, 13881]],
+  ['Avengers Vs. X-Men (2012)', [15305, 16510]],
+  ['Age of Ultron (2013)', [17318]],
+  ['Original Sin (2014)', [18681]],
+  ['Infinity Countdown (2018)', [24050]],
+  ['War of the Realms (2019)', [25991]],
+  ['Empyre (2020)', [29281]],
+  ['King in Black (2020)', [30150]]
+];
+async function loadEvent(label, ids) {
+  Object.assign(finder.f, { main: false, single: true, coll: false, mu: false });
+  finder.series.id = ''; finder.series.items = null; finder.series.name = label;
+  setTab('series'); setStatus(`Loading ${label}\u2026`);
+  try {
+    const byId = new Map();
+    for (const id of ids) {
+      const d = await fetchAll(`/series/${id}/issues`, (n, t) => setStatus(`Loading ${label}\u2026 ${n}/${t}`));
+      d.items.forEach(i => byId.set(i.id, norm(i)));
+    }
+    finder.series.items = [...byId.values()];
+    buildTool(); renderResults(); setStatus(`${label}: ${byId.size} issues across ${ids.length} series`);
+  } catch (e) { setStatus(e.message, true); renderResults(); }
+}
 const PRESETS = [
   { label: 'Hickman\u2019s Avengers \u2192 Secret Wars', run: () => loadCreator(11743, 'Jonathan Hickman', { role: 'writer', series: 'avengers|infinity|secret wars', from: '2012', to: '2016', main: true }) },
   { label: 'Civil War', run: () => { finder.search.q = 'civil war'; setTab('search'); doSearch(); } },
   { label: 'House of X', run: () => { finder.search.q = 'house of x'; setTab('search'); doSearch(); } },
-  { label: 'Secret Wars (2015)', run: () => browseSeries(19648) }
+  { label: 'Secret Wars (2015)', run: () => browseSeries(19648) },
+  ...EVENTS.map(([label, ids]) => ({ label, more: true, run: () => loadEvent(label, ids) }))
 ];
-const chipsHtml = () => `<div class="chips">${PRESETS.map((p, n) => `<button class="chip" data-preset="${n}">${esc(p.label)}</button>`).join('')}</div>`;
+const chipsHtml = () => {
+  const chip = (p, n) => `<button class="chip" data-preset="${n}">${esc(p.label)}</button>`;
+  const all = PRESETS.map((p, n) => ({ p, n }));
+  return `<div class="chips">${all.filter(x => !x.p.more).map(x => chip(x.p, x.n)).join('')}</div>
+    <details class="more"><summary>More big events (${all.filter(x => x.p.more).length})</summary><div class="chips">${all.filter(x => x.p.more).map(x => chip(x.p, x.n)).join('')}</div></details>`;
+};
 
 function setStatus(msg, err) { const s = $('#status'); s.textContent = msg || ''; s.classList.toggle('err', !!err); }
 
@@ -489,7 +562,7 @@ function buildTool() {
       ${filterRow('search')}${finder.search.items ? '' : chipsHtml()}`;
   } else if (finder.tab === 'series') {
     t.innerHTML = `<form id="f-series"><input type="number" id="sid" placeholder="Series ID" value="${esc(finder.series.id)}" aria-label="Series ID"><button class="btn">Load series</button></form>
-      <p class="hint">Easiest way in: search a title, then press <b>Browse series</b> on a result.</p>${filterRow('series')}`;
+      <p class="hint">Easiest way in: search a title, then press <b>Browse series</b> on a result. Or start from a big event:</p>${chipsHtml()}${filterRow('series')}`;
   } else {
     t.innerHTML = `<form id="f-creator"><input type="number" id="cid" placeholder="Creator ID, e.g. 11743" value="${esc(finder.creator.id)}" aria-label="Creator ID"><button class="btn">Load run</button></form>
       <p class="hint">The API has no creator search. Open any issue and click a creator\u2019s name to load their full run.</p>
@@ -595,6 +668,55 @@ async function loadCreator(id, name, filters) {
   } catch (e) { setStatus(e.message, true); renderResults(); }
 }
 
+/* ---------- preferences and cover thumbnails ---------- */
+const PREF_KEY = 'mro.prefs', COVER_KEY = 'mro.covers';
+const prefs = { covers: true, pace: { n: 5, unit: 'week' } };
+try { const p = JSON.parse(localStorage.getItem(PREF_KEY)); if (p) { if (typeof p.covers === 'boolean') prefs.covers = p.covers; if (p.pace) Object.assign(prefs.pace, p.pace); } } catch {}
+const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch {} };
+let covers = {};
+try { covers = JSON.parse(localStorage.getItem(COVER_KEY)) || {}; } catch {}
+let coverSave = 0;
+const COVER_RE = /^i\.annihil\.us\/[\w\/.-]+\.(jpg|jpeg|png|gif)$/i;
+function rememberCover(id, c) {
+  const v = c && c.path && c.extension ? `${String(c.path).replace(/^https?:\/\//, '')}.${c.extension}` : '';
+  covers[id] = COVER_RE.test(v) && !/image_not_available/.test(v) ? v : '-';
+  clearTimeout(coverSave); coverSave = setTimeout(() => { try { localStorage.setItem(COVER_KEY, JSON.stringify(covers)); } catch {} }, 400);
+}
+const thumbUrl = id => {
+  const v = covers[id]; if (!v || v === '-' || !COVER_RE.test(v)) return '';
+  const k = v.lastIndexOf('.'); return `https://${v.slice(0, k)}/portrait_medium.${v.slice(k + 1)}`;
+};
+const thumbHtml = i => { const u = thumbUrl(i.id);
+  return `<button class="thumb${u ? ' has' : ''}" data-act="detail" data-cid="${i.id}" tabindex="-1" aria-hidden="true"${u ? ` style="background-image:url('${u}')"` : ''}></button>`; };
+function paintThumb(id) {
+  const u = thumbUrl(id); if (!u) return;
+  $$(`.thumb[data-cid="${id}"]`).forEach(t => { t.classList.add('has'); t.style.backgroundImage = `url('${u}')`; });
+}
+// Covers load lazily as rows scroll into view, one at a time, and never use more than ~40 of the 60 requests per minute.
+const coverQ = [], coverTried = new Set(); let coverBusy = false;
+function wantCover(id) {
+  if (!prefs.covers || id in covers || coverTried.has(id)) return;
+  coverTried.add(id); coverQ.push(id); pumpCovers();
+}
+async function pumpCovers() {
+  if (coverBusy) return; coverBusy = true;
+  try {
+    while (coverQ.length && prefs.covers) {
+      while (hits.filter(t => Date.now() - t < 60000).length >= 40) await sleep(3000);
+      const id = coverQ.shift();
+      try { const i = await api(`/issues/${id}`); rememberCover(id, i.cover); paintThumb(id); }
+      catch (e) { if (e.status === 404) rememberCover(id, null); else { coverTried.delete(id); break; } }
+    }
+  } finally { coverBusy = false; if (!prefs.covers) coverQ.length = 0; }
+}
+const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting) { thumbIO.unobserve(en.target); wantCover(+en.target.dataset.cid); }
+}), { rootMargin: '240px' }) : null;
+function observeThumbs() {
+  if (!prefs.covers) return;
+  $$('#list .thumb:not(.has)').forEach((t, n) => { if (thumbIO) thumbIO.observe(t); else if (n < 20) wantCover(+t.dataset.cid); });
+}
+
 /* ---------- list operations ---------- */
 function addIssues(items) {
   const L = cur(), snap = L.items.slice(), have = new Set(L.items.map(i => i.id));
@@ -617,17 +739,20 @@ function renderList() {
   $('#mcount').textContent = total;
   const next = L.items.find(i => !i.read);
   const nb = $('#btn-next'); nb.style.display = next ? '' : 'none'; if (next) { nb.href = next.detailUrl; nb.title = next.title; }
-  const ol = $('#list'); ol.classList.toggle('manual', !L.autosort);
+  const ol = $('#list'); ol.classList.toggle('manual', !L.autosort); ol.classList.toggle('covers', prefs.covers);
+  $('#showcovers').checked = prefs.covers;
   if (!total) { ol.innerHTML = `<li class="empty"><b>Your list is empty</b>Add issues from the left. With sorting on, they fall into release order automatically.</li>`; return; }
   const rows = L.items.filter(i => !(L.hideRead && i.read));
   ol.innerHTML = rows.map(i => `<li class="row ${i.read ? 'read' : ''} ${next && next.id === i.id ? 'next' : ''}" data-id="${i.id}" draggable="${matchMedia('(max-width:980px)').matches ? 'false' : 'true'}">
     <span class="handle" title="Drag to reorder" aria-hidden="true">\u22ee\u22ee</span>
     <input type="checkbox" data-act="read" ${i.read ? 'checked' : ''} aria-label="Mark ${esc(i.title)} as read">
+    ${prefs.covers ? thumbHtml(i) : ''}
     <div style="min-width:0"><button class="tt" data-act="detail" title="${esc(i.title)}">${esc(i.title)}</button>
       <div class="sub"><span>${fmtDate(i.onSaleDate)}</span>${i.unlimitedDate ? '<span class="tag mu">MU</span>' : ''}${next && next.id === i.id ? '<span class="next-flag">NEXT UP</span>' : ''}</div></div>
     <div class="acts"><button data-act="up" title="Move up" aria-label="Move up">\u2191</button><button data-act="down" title="Move down" aria-label="Move down">\u2193</button>
       <a href="${esc(i.detailUrl)}" target="_blank" rel="noopener" title="Open on marvel.com" aria-label="Open on marvel.com">\u2197</a>
       <button class="x" data-act="remove" title="Remove" aria-label="Remove">\u2715</button></div></li>`).join('');
+  observeThumbs();
 }
 
 function moveItem(id, toIndex) {
@@ -663,6 +788,7 @@ async function openDetail(id) {
     const i = await api(`/issues/${id}`);
     const cover = i.cover ? `${i.cover.path.replace(/^http:/, 'https:')}/portrait_xlarge.${i.cover.extension}` : '';
     const mine = inList().has(i.id), n = norm(i);
+    rememberCover(i.id, i.cover); paintThumb(i.id);
     b.innerHTML = `<button class="btn ghost sm dclose" data-act="close">Close</button>
       <div class="detail"><div class="cover" ${cover ? `style="background-image:url('${esc(cover)}')"` : ''} role="img" aria-label="Cover"></div>
       <div><h3>${esc(i.title)}</h3>
@@ -807,6 +933,68 @@ $('#import').addEventListener('change', async e => {
   } catch { toast('That file is not a reading-order export.'); }
   $('.menu').open = false;
 });
+
+$('#showcovers').addEventListener('change', e => { prefs.covers = e.target.checked; savePrefs(); renderList(); });
+
+/* ---------- reading pace plan ---------- */
+const DAY = 864e5;
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const fmtUtc = (ms, withYear = true) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
+const ymd = ms => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
+function buildPlan() {
+  const n = Math.max(1, Math.min(200, parseInt($('#plan-n').value) || 1)), unit = $('#plan-unit').value === 'day' ? 'day' : 'week';
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test($('#plan-start').value) ? $('#plan-start').value : todayIso();
+  const start = Date.parse(iso + 'T00:00:00Z'), span = unit === 'week' ? 7 : 1;
+  const todo = cur().items.filter(i => !i.read), chunks = [];
+  for (let k = 0; k * n < todo.length; k++) chunks.push({ k, items: todo.slice(k * n, (k + 1) * n), from: start + k * span * DAY, to: start + (k * span + span - 1) * DAY });
+  return { n, unit, span, start, todo, chunks };
+}
+const chunkLabel = (p, c) => p.unit === 'week' ? `Week ${c.k + 1} \u00b7 ${fmtUtc(c.from, false)} \u2013 ${fmtUtc(c.to, false)}` : `Day ${c.k + 1} \u00b7 ${new Date(c.from).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })}`;
+function renderPlan() {
+  const p = buildPlan(), sum = $('#plan-sum'), list = $('#plan-list');
+  $('#plan-ics').disabled = $('#plan-copy').disabled = !p.chunks.length;
+  if (!p.chunks.length) { sum.textContent = 'Nothing left to read. Add issues or untick some read marks.'; list.innerHTML = ''; return; }
+  const last = p.chunks[p.chunks.length - 1], weeks = Math.round((last.to - p.start) / DAY / 7 * 10) / 10;
+  sum.textContent = `${p.todo.length} unread issue${p.todo.length > 1 ? 's' : ''} at ${p.n} per ${p.unit}: ${p.unit === 'week' ? 'done by the end of' : 'done on'} ${fmtUtc(last.to)}`
+    + (p.chunks.length > 1 ? ` (${p.chunks.length} ${p.unit}s${p.unit === 'day' && weeks >= 2 ? `, about ${weeks} weeks` : ''}).` : '.');
+  list.innerHTML = p.chunks.map(c => {
+    const first = c.items[0].title, lastT = c.items[c.items.length - 1].title;
+    return `<li title="${esc(c.items.map(i => i.title).join('\n'))}"><b>${esc(chunkLabel(p, c))}</b><small>${c.items.length === 1 ? esc(first) : `${esc(first)} \u2192 ${esc(lastT)}`} \u00b7 ${c.items.length} issue${c.items.length > 1 ? 's' : ''}</small></li>`;
+  }).join('');
+}
+const icsEsc = t => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const icsFold = l => { let out = '', t = l; while (t.length > 73) { out += t.slice(0, 73) + '\r\n '; t = t.slice(73); } return out + t; };
+function toIcs(p) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Reading Order Builder//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:' + icsEsc(store.current)];
+  p.chunks.forEach(c => {
+    L.push('BEGIN:VEVENT', `UID:mro-${ymd(p.start)}-${c.k}-${c.items[0].id}@reading-order-builder`, `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${ymd(c.from)}`, `DTEND;VALUE=DATE:${ymd(c.to + DAY)}`,
+      'SUMMARY:' + icsEsc(`Read: ${store.current} (${p.unit === 'week' ? 'week' : 'day'} ${c.k + 1}, ${c.items.length} issue${c.items.length > 1 ? 's' : ''})`),
+      'DESCRIPTION:' + icsEsc(c.items.map(i => `${i.title}\n${i.detailUrl}`).join('\n\n')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.map(icsFold).join('\r\n') + '\r\n';
+}
+const planText = p => `${store.current}: ${p.n} per ${p.unit}\n\n` + p.chunks.map(c => `${chunkLabel(p, c)}\n` + c.items.map(i => `  - ${i.title}`).join('\n')).join('\n\n') + '\n';
+$('#btn-plan').onclick = () => {
+  if (!cur().items.length) { toast('Add some issues first.'); return; }
+  $('#plan-n').value = prefs.pace.n; $('#plan-unit').value = prefs.pace.unit; $('#plan-start').value = todayIso();
+  renderPlan(); $('#plan').showModal();
+};
+$('#plan').addEventListener('input', () => {
+  const n = parseInt($('#plan-n').value); if (n >= 1) prefs.pace.n = Math.min(200, n); prefs.pace.unit = $('#plan-unit').value === 'day' ? 'day' : 'week'; savePrefs(); renderPlan();
+});
+$('#plan').addEventListener('click', e => {
+  const d = $('#plan'); if (e.target === d) return d.close();
+  const b = e.target.closest('[data-act=close]'); if (b) d.close();
+});
+$('#plan-ics').onclick = () => {
+  const p = buildPlan();
+  if (p.chunks.length > 400) { toast('That is over 400 calendar events. Pick a faster pace or use Copy as text.'); return; }
+  download(fileName('ics').replace(/\.ics$/, '-plan.ics'), toIcs(p), 'text/calendar'); toast(`Calendar file saved (${p.chunks.length} events). Open it to import.`);
+};
+$('#plan-copy').onclick = async () => toast(await copyText(planText(buildPlan())) ? 'Plan copied.' : 'Copy failed.');
 
 /* detail dialog */
 $('#detail').addEventListener('click', e => {
