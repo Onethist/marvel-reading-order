@@ -10,6 +10,12 @@
 <meta property="og:description" content="Explore a Marvel creator's career as a timeline and see who they worked with most, with a next-stop planner for collaborators.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reading Order">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -175,6 +181,8 @@ dialog::backdrop{background:rgba(22,19,15,.55)}
   #toasts{bottom:calc(14px + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+button.pill{cursor:pointer;color:#fff;border-color:#8a8070;font:inherit;font-size:12px}
+button.pill:hover{background:#3a342c}
 footer.site{padding:10px 22px 14px;font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
 footer.site a{color:var(--red-d)}
 </style>
@@ -184,6 +192,7 @@ footer.site a{color:var(--red-d)}
   <h1>Creator <span>Explorer</span></h1>
   <p>See a creator’s career as a timeline, and who they worked with. Unofficial fan tool using the community Marvel Metadata API.</p>
   <a href="index.html">← Reading order builder</a>
+  <button type="button" class="pill" id="btn-install" hidden>Install app</button>
   <span class="pill" id="rate" title="Requests made in the last minute. The API allows 60 per minute.">API 0/60 per min</span>
 </header>
 
@@ -240,7 +249,9 @@ function api(path) {
     for (let attempt = 0; attempt < 4; attempt++) {
       for (;;) { prune(); if (hits.length < 52) break; await sleep(hits[0] + 60000 - Date.now() + 150); }
       hits.push(Date.now()); updateRate();
-      const r = await fetch(BASE + path);
+      let r;
+      try { r = await fetch(BASE + path); }
+      catch { throw new Error(navigator.onLine === false ? 'You are offline. Saved runs and your list still work.' : 'Could not reach the Marvel Metadata API. Try again soon.'); }
       if (r.status === 429) { await sleep((Number(r.headers.get('retry-after')) || 10) * 1000); continue; }
       if (r.status === 404) { const e = new Error('Not found. Check the ID.'); e.status = 404; throw e; }
       if (!r.ok) throw new Error(`API error ${r.status}`);
@@ -721,6 +732,23 @@ if (window.innerWidth < 700) state.c.top = 12;
 document.querySelectorAll('.fdet').forEach(d => d.open = window.innerWidth >= 700);
 updateRate();
 const q = new URLSearchParams(location.search).get('creator'); if (q) loadCreator(q);
+
+/* install + offline */
+(() => {
+  const btn = document.getElementById('btn-install');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (!standalone) btn.hidden = false; });
+  addEventListener('appinstalled', () => { btn.hidden = true; toast('Installed. Open it from your home screen or app list.'); });
+  if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    if (deferred) { deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; btn.hidden = true; }
+    else toast('On iPhone or iPad: tap the Share button, then Add to Home Screen.');
+  });
+  addEventListener('offline', () => toast('You are offline. Your list and saved runs still work.'));
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+})();
 </script>
 </body>
 </html>

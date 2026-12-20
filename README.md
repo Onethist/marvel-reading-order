@@ -11,8 +11,10 @@ Build reading orders for Marvel comics, and explore who made them. Two static pa
 - Add issues to a list. It stays sorted by release date, or switch to manual order.
 - Tick off issues you have read, with a "Continue reading" shortcut to the next one.
 - A "Where to read" panel for each issue: Marvel Unlimited, library apps, shops and collected editions.
+- **Share a list with a link.** Export / import > Copy share link. The whole list is packed into the link itself (about 1.5 KB for 100 issues), so there is no server and nothing is uploaded. Whoever opens it is asked whether to import a copy, and can name it. On phones it opens the native share sheet.
 - Export as Markdown, CSV or JSON, and import JSON back. Keep several named lists.
 - Works on phones, with Find and Reading order tabs.
+- **Installable and offline-friendly.** Add it to your home screen or install it from the browser (an Install app button appears when your browser supports it). The pages and your lists keep working offline. Loading new data still needs the API.
 
 **Creator explorer** (`explorer.html`)
 - A career timeline with one row per series, plus issues per year.
@@ -46,6 +48,12 @@ It is plain HTML, CSS and JavaScript. Serve this folder from GitHub Pages, Netli
 ## License
 
 The code is released under the [MIT License](LICENSE). The license covers this code only. Marvel names, characters and cover art belong to their owners, and the data belongs to the Marvel Metadata API project.
+
+## How sharing and offline work
+
+- A share link is `#share=` followed by your list, compressed and base64 encoded. The part after `#` is never sent to any server. Imported and shared data is rebuilt field by field and only marvel.com links are accepted, so a hand-made link cannot inject anything.
+- `sw.js` is a small service worker. Pages load network-first (so a new deploy shows up right away) and fall back to the cached copy offline. Icons and the manifest are served from cache. Calls to the API, fonts and covers are never intercepted.
+- To change the cached file list, edit `SHELL` in `sw.js` and bump `CACHE`.
 
 ## Notes
 

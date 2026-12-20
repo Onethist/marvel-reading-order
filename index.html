@@ -10,6 +10,12 @@
 <meta property="og:description" content="Build Marvel comic reading orders. Search issues, browse series or load a creator's run, sort by release date, track what you have read, and export your list.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reading Order">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -219,6 +225,8 @@ dialog::backdrop{background:rgba(22,19,15,.55)}
   .toast{max-width:92vw}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+button.pill{cursor:pointer;color:#fff;border-color:#8a8070;font:inherit;font-size:12px}
+button.pill:hover{background:#3a342c}
 footer.site{padding:10px 22px 14px;font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
 footer.site a{color:var(--red-d)}
 </style>
@@ -229,6 +237,7 @@ footer.site a{color:var(--red-d)}
   <h1>Reading Order <span>Builder</span></h1>
   <p>Unofficial fan tool using the community Marvel Metadata API. Metadata only, issues open on marvel.com.</p>
   <a href="explorer.html" style="color:#fff;font-weight:600;font-size:13px">Creator explorer &rarr;</a>
+  <button type="button" class="pill" id="btn-install" hidden>Install app</button>
   <span class="pill" id="rate" title="Requests this tool has made in the last minute. The API allows 60 per minute.">API 0/60 per min</span>
 </header>
 
@@ -267,6 +276,7 @@ footer.site a{color:var(--red-d)}
       <details class="menu">
         <summary>Export / import</summary>
         <div class="pop">
+          <button class="btn ghost sm" data-exp="share">Copy share link</button>
           <button class="btn ghost sm" data-exp="copy">Copy as Markdown</button>
           <button class="btn ghost sm" data-exp="md">Download .md</button>
           <button class="btn ghost sm" data-exp="csv">Download .csv</button>
@@ -322,7 +332,9 @@ function api(path) {
   const p = chain.then(async () => {
     for (let attempt = 0; attempt < 4; attempt++) {
       hits.push(Date.now()); updateRate();
-      const r = await fetch(BASE + path);
+      let r;
+      try { r = await fetch(BASE + path); }
+      catch { throw new Error(navigator.onLine === false ? 'You are offline. Saved runs and your list still work.' : 'Could not reach the Marvel Metadata API. Try again soon.'); }
       if (r.status === 429) {
         const wait = (Number(r.headers.get('retry-after')) || 8) * 1000;
         setStatus(`Rate limited by the API. Waiting ${Math.round(wait / 1000)}s…`);
@@ -685,6 +697,7 @@ async function copyText(text) {
 
 /* ---------- events ---------- */
 document.addEventListener('submit', e => {
+  if (e.target.method === 'dialog') return; // let the New / Rename / Import dialogs close normally
   e.preventDefault();
   if (e.target.id === 'f-search') { finder.search.q = $('#q').value; doSearch(); }
   if (e.target.id === 'f-series') browseSeries($('#sid').value);
@@ -775,6 +788,7 @@ $('.menu .pop').addEventListener('click', async e => {
   const b = e.target.closest('[data-exp]'); if (!b) return;
   if (!cur().items.length) { toast('Nothing to export yet.'); return; }
   const k = b.dataset.exp;
+  if (k === 'share') await shareLink();
   if (k === 'copy') toast(await copyText(toMarkdown()) ? 'Markdown copied.' : 'Copy failed. Try the .md download.');
   if (k === 'md') download(fileName('md'), toMarkdown(), 'text/markdown');
   if (k === 'csv') download(fileName('csv'), toCsv(), 'text/csv');
@@ -788,7 +802,7 @@ $('#import').addEventListener('change', async e => {
     if (!Array.isArray(d.items)) throw 0;
     let name = String(d.name || f.name.replace(/\.json$/i, '') || 'Imported'), k = name, n = 2;
     while (store.lists[k]) k = `${name} (${n++})`;
-    store.lists[k] = { items: d.items.filter(i => i && i.id && i.title).map(i => ({ ...i, read: !!i.read })), autosort: false, hideRead: false };
+    store.lists[k] = { items: d.items.map(safeItem).filter(Boolean), autosort: false, hideRead: false };
     store.current = k; save(); renderList(); syncAdd(); toast(`Imported \u201c${k}\u201d.`);
   } catch { toast('That file is not a reading-order export.'); }
   $('.menu').open = false;
@@ -809,6 +823,83 @@ $('#detail').addEventListener('click', e => {
   }
 });
 
+/* ---------- share link and safe import ---------- */
+const slugify = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const marvelUrl = (id, title) => `https://www.marvel.com/comics/issue/${id}/${slugify(title)}`;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}/;
+// Never trust imported or shared data: rebuild every item from known fields and only allow marvel.com links.
+function safeItem(i) {
+  const id = Number(i && i.id), title = String((i && i.title) ?? '').slice(0, 200);
+  if (!Number.isInteger(id) || id <= 0 || !title) return null;
+  const d = v => DATE_RE.test(v || '') ? String(v).slice(0, 10) + 'T00:00:00+0000' : null;
+  return { id, title, issueNumber: String(i.issueNumber ?? (title.match(/#(\S+)$/) || [])[1] ?? '').slice(0, 20),
+    seriesId: Number(i.seriesId) || 0, seriesName: String(i.seriesName || '').slice(0, 200),
+    onSaleDate: d(i.onSaleDate), unlimitedDate: d(i.unlimitedDate),
+    detailUrl: typeof i.detailUrl === 'string' && i.detailUrl.startsWith('https://www.marvel.com/') ? i.detailUrl.slice(0, 300) : marvelUrl(id, title),
+    read: !!i.read };
+}
+const b64uEnc = bytes => { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const b64uDec = str => { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; return Uint8Array.from(atob(str), c => c.charCodeAt(0)); };
+async function pack(name, items) {
+  const json = JSON.stringify({ v: 1, n: name, i: items.map(i => [i.id, i.title, i.seriesId, i.seriesName, i.onSaleDate ? i.onSaleDate.slice(0, 10) : '', i.unlimitedDate ? i.unlimitedDate.slice(0, 10) : '']) });
+  const raw = new TextEncoder().encode(json);
+  if (typeof CompressionStream === 'function') {
+    const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    return 'z.' + b64uEnc(z);
+  }
+  return 'j.' + b64uEnc(raw);
+}
+async function unpack(code) {
+  const kind = code.slice(0, 2); let raw = b64uDec(code.slice(2));
+  if (kind === 'z.') raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  else if (kind !== 'j.') throw new Error('bad link');
+  const d = JSON.parse(new TextDecoder().decode(raw));
+  if (!d || d.v !== 1 || !Array.isArray(d.i) || d.i.length > 3000) throw new Error('bad link');
+  const seen = new Set(), items = [];
+  d.i.forEach(r => { const it = Array.isArray(r) && safeItem({ id: r[0], title: r[1], seriesId: r[2], seriesName: r[3], onSaleDate: r[4], unlimitedDate: r[5] }); if (it && !seen.has(it.id)) { seen.add(it.id); items.push(it); } });
+  if (!items.length) throw new Error('empty');
+  return { name: String(d.n || 'Shared list').replace(/[\u0000-\u001f]/g, '').slice(0, 80), items };
+}
+async function shareLink() {
+  const L = cur(); if (!L.items.length) { toast('Nothing to share yet.'); return; }
+  const urlP = pack(store.current, L.items).then(c => `${location.origin}${location.pathname}#share=${c}`);
+  // Phones: the native share sheet.
+  if (navigator.share && matchMedia('(max-width:980px)').matches) {
+    try { const url = await urlP; await navigator.share({ title: store.current, text: `${store.current}: ${L.items.length} issues`, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  // Copy right away with a promise, so Safari still counts it as part of the click.
+  let ok = false;
+  if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': urlP.then(u => new Blob([u], { type: 'text/plain' })) })]); ok = true; } catch {}
+  }
+  const url = await urlP;
+  if (!ok) ok = await copyText(url);
+  if (!ok) { await ask({ title: 'Copy this link', msg: 'Your browser blocked automatic copying. Select the link below and copy it.', value: url, ok: 'Done' }); return; }
+  const kb = (url.length / 1000).toFixed(1);
+  toast(url.length > 8000 ? `Link copied (${kb} KB). It is long, so some apps may cut it. Download .json is safer for big lists.` : `Share link copied (${kb} KB).`);
+}
+let sharedBusy = false;
+async function checkShared() {
+  if (sharedBusy || !location.hash.startsWith('#share=')) return;
+  sharedBusy = true;
+  const code = location.hash.slice(7);
+  const clear = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch {} };
+  try {
+    const { name, items } = await unpack(code);
+    const dated = items.map(i => i.onSaleDate).filter(Boolean).sort();
+    const range = dated.length ? ` From ${fmtDate(dated[0])} to ${fmtDate(dated[dated.length - 1])}.` : '';
+    const pick = await ask({ title: 'Import shared list', msg: `${items.length} issue${items.length > 1 ? 's' : ''}.${range} Name your copy:`, value: name, ok: 'Import' });
+    clear();
+    if (pick === null) return;
+    const base = pick || name; let k = base, n = 2; while (store.lists[k]) k = `${base} (${n++})`;
+    store.lists[k] = { items, autosort: false, hideRead: false }; store.current = k; save(); renderList(); syncAdd(); setView('list');
+    toast(`Imported \u201c${k}\u201d.`);
+  } catch { clear(); toast('That share link could not be read.'); }
+  finally { sharedBusy = false; }
+}
+window.addEventListener('hashchange', checkShared);
+
 /* phone: one panel at a time */
 function setView(v) {
   document.body.dataset.view = v;
@@ -820,6 +911,24 @@ $('.mnav').addEventListener('click', e => { const b = e.target.closest('button[d
 /* boot */
 buildTool(); renderResults(); renderList(); updateRate();
 setView(cur().items.length ? 'list' : 'find'); window.scrollTo({ top: 0 });
+checkShared();
+
+/* install + offline */
+(() => {
+  const btn = document.getElementById('btn-install');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (!standalone) btn.hidden = false; });
+  addEventListener('appinstalled', () => { btn.hidden = true; toast('Installed. Open it from your home screen or app list.'); });
+  if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    if (deferred) { deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; btn.hidden = true; }
+    else toast('On iPhone or iPad: tap the Share button, then Add to Home Screen.');
+  });
+  addEventListener('offline', () => toast('You are offline. Your list and saved runs still work.'));
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+})();
 </script>
 </body>
 </html>
