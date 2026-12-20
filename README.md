@@ -43,6 +43,10 @@ Then open http://localhost:5178.
 
 It is plain HTML, CSS and JavaScript. Serve this folder from GitHub Pages, Netlify, Cloudflare Pages or any web server. The API sends `Access-Control-Allow-Origin: *`, so it works from any domain.
 
+## License
+
+The code is released under the [MIT License](LICENSE). The license covers this code only. Marvel names, characters and cover art belong to their owners, and the data belongs to the Marvel Metadata API project.
+
 ## Notes
 
 - "Hide collected editions" guesses from series names, so a few trade paperbacks or hardcovers may slip through.
