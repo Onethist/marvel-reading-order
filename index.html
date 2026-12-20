@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reading Order Builder · Marvel Metadata API</title>
+<meta name="description" content="Build Marvel comic reading orders. Search issues, browse series or load a creator's run, sort by release date, track what you have read, and export your list.">
+<meta name="theme-color" content="#16130f">
+<meta property="og:title" content="Marvel Reading Order Builder">
+<meta property="og:description" content="Build Marvel comic reading orders. Search issues, browse series or load a creator's run, sort by release date, track what you have read, and export your list.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f3eee3; --card:#fffdf8; --ink:#16130f; --muted:#6b645a; --line:#d9d1c1;
+  --red:#d3241c; --red-d:#a81a14; --gold:#f6c619; --green:#1f7a4d;
+  --shadow:4px 4px 0 var(--ink);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;
+  background-image:radial-gradient(rgba(22,19,15,.07) 1px,transparent 1.2px);background-size:9px 9px;
+  display:flex;flex-direction:column}
+h1,h2{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.04em;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+header.top{display:flex;align-items:center;gap:16px;padding:12px 22px;background:var(--ink);color:#fff;flex-wrap:wrap}
+header.top h1{font-size:30px;line-height:1}
+header.top h1 span{color:var(--red)}
+header.top p{margin:0;color:#c9c2b4;font-size:13px;flex:1;min-width:200px}
+.pill{font-size:12px;background:#2c2721;border:1px solid #4a4339;border-radius:99px;padding:3px 10px;color:#e8e1d3;white-space:nowrap}
+.pill.warn{background:var(--red);border-color:var(--red);color:#fff}
+
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;padding:22px}
+.panel{background:var(--card);border:2px solid var(--ink);box-shadow:var(--shadow);display:flex;flex-direction:column;min-height:0;min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+.panel-head h2{font-size:26px;line-height:1}
+
+.tabs{display:flex;gap:4px}
+.tabs button{border:2px solid var(--ink);background:#fff;padding:4px 12px;font-weight:600;font-size:13px}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+
+.tool{padding:12px 14px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+.tool form{display:flex;gap:8px}
+.tool input[type=text],.tool input[type=search],.tool input[type=number],.tool select{border:2px solid var(--ink);background:#fff;padding:7px 10px;min-width:0;border-radius:0}
+.tool form input:first-child{flex:1}
+.btn{border:2px solid var(--ink);background:var(--red);color:#fff;font-weight:700;padding:7px 14px;border-radius:0;box-shadow:2px 2px 0 var(--ink)}
+.btn:hover{background:var(--red-d)}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink)}
+.btn.ghost:hover{background:#f0ead9}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.filters{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px}
+.filters label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.filters input[type=number]{width:84px}
+.filters input[type=text]{width:190px}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--ink);background:#fff;border-radius:99px;padding:3px 11px;font-size:12.5px;font-weight:600}
+.chip:hover{background:var(--gold)}
+
+#status{padding:0 14px;font-size:13px;color:var(--muted);min-height:0}
+#status:not(:empty){padding:8px 14px;border-bottom:1px solid var(--line)}
+#status.err{color:var(--red-d);font-weight:600}
+
+.results{flex:1;min-height:0;overflow:auto;padding:0}
+.empty{padding:34px 22px;color:var(--muted);text-align:center}
+.empty b{display:block;font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:24px;letter-spacing:.04em;color:var(--ink);margin-bottom:4px}
+.sumbar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--ink);color:#fff;padding:7px 14px;font-size:13px}
+.sumbar .btn{box-shadow:none;border-color:#fff}
+details.grp{border-bottom:1px solid var(--line)}
+details.grp>summary{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;list-style:none;background:#faf6ea}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::before{content:'▸';color:var(--red);font-size:13px;transition:transform .12s}
+details.grp[open]>summary::before{transform:rotate(90deg)}
+.gname{font-weight:700;flex:1;min-width:0}
+.gcount{font-size:12px;color:var(--muted);white-space:nowrap}
+ul.irows{list-style:none;margin:0;padding:0}
+.irow{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 30px;border-top:1px dotted var(--line);font-size:14px}
+.irow .d{width:92px;flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.irow .link{flex:1;min-width:0;text-align:left;background:none;border:0;padding:2px 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.irow .link:hover{text-decoration-color:var(--red);color:var(--red-d)}
+.tag{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--line);padding:0 5px;color:var(--muted);white-space:nowrap}
+.tag.mu{border-color:var(--red);color:var(--red-d);font-weight:700}
+.add{width:28px;height:28px;flex:none;border:2px solid var(--ink);background:var(--gold);font-weight:700;line-height:1;padding:0}
+.add:hover:not(:disabled){background:var(--red);color:#fff}
+.add:disabled{background:#e9e4d6;color:var(--green);cursor:default;border-color:var(--line)}
+
+/* reading list */
+.listpick{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.listpick select{border:2px solid var(--ink);background:#fff;padding:4px 8px;max-width:220px;border-radius:0}
+.progress{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.bar{flex:1;height:10px;border:2px solid var(--ink);background:#fff}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .25s}
+.ltools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.ltools label{display:flex;gap:6px;align-items:center}
+.menu{position:relative}
+.menu>summary{list-style:none;cursor:pointer;border:2px solid var(--ink);background:#fff;padding:3px 10px;font-weight:600;font-size:12.5px}
+.menu>summary::-webkit-details-marker{display:none}
+.menu .pop{position:absolute;z-index:5;top:100%;left:0;margin-top:4px;background:var(--card);border:2px solid var(--ink);box-shadow:var(--shadow);padding:8px;display:grid;gap:6px;min-width:190px}
+.menu .pop .btn{text-align:left}
+ol#list{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:auto;counter-reset:n}
+.row{display:grid;grid-template-columns:30px 14px 22px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--card);position:relative}
+.row::before{counter-increment:n;content:counter(n);font-family:'Bebas Neue',Impact,sans-serif;font-size:20px;color:var(--muted);text-align:right}
+.row.next{background:#fff6cf;box-shadow:inset 5px 0 0 var(--gold)}
+.row.read .tt{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.row.drop-before{box-shadow:inset 0 3px 0 var(--red)}
+.row.drop-after{box-shadow:inset 0 -3px 0 var(--red)}
+.row.dragging{opacity:.4}
+.row input[type=checkbox]{width:18px;height:18px;accent-color:var(--green)}
+.tt{background:none;border:0;padding:0;text-align:left;font-weight:600;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tt:hover{color:var(--red-d)}
+.sub{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.acts{display:flex;gap:2px}
+.acts button,.acts a{width:26px;height:26px;border:1px solid transparent;background:none;display:grid;place-items:center;color:var(--muted);text-decoration:none;padding:0;font-size:14px}
+.acts button:hover,.acts a:hover{border-color:var(--ink);color:var(--ink);background:#fff}
+.acts .x:hover{color:var(--red-d)}
+.handle{cursor:grab;color:var(--muted);user-select:none}
+.next-flag{font-size:10.5px;font-weight:700;background:var(--gold);padding:0 6px;letter-spacing:.05em}
+
+/* dialogs & toasts */
+dialog{border:2px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:0;background:var(--card);color:var(--ink);max-width:min(680px,94vw);width:100%}
+dialog::backdrop{background:rgba(22,19,15,.55)}
+.dbody{padding:18px 20px}
+.dbody h3{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:28px;letter-spacing:.03em;margin:0 0 6px}
+.dclose{float:right}
+.detail{display:grid;grid-template-columns:150px 1fr;gap:18px}
+.detail .cover{width:150px;aspect-ratio:2/3;background:#e9e4d6 center/cover;border:2px solid var(--ink)}
+.detail p{margin:6px 0}
+.meta{font-size:13px;color:var(--muted);display:flex;gap:6px 14px;flex-wrap:wrap}
+.creators{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.creators .chip small{color:var(--muted);font-weight:500;margin-left:4px}
+.dactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.where{margin-top:12px;border:2px solid var(--ink);background:#faf6ea}
+.where h4{margin:0;padding:5px 10px;background:var(--ink);color:#fff;font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:18px;letter-spacing:.05em}
+.wrow{display:grid;grid-template-columns:96px 1fr;gap:4px 10px;padding:7px 10px;border-top:1px dotted var(--line);font-size:13px;align-items:start}
+.wrow:first-of-type{border-top:0}
+.wrow b{font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.wrow .lnks{display:flex;gap:4px 12px;flex-wrap:wrap}
+.wrow a{color:var(--red-d);font-weight:600}
+.wrow .note{grid-column:2;color:var(--muted);font-size:12px}
+.wrow .ok{color:var(--green);font-weight:700}
+#ask form{padding:18px 20px;display:grid;gap:12px}
+#ask input{border:2px solid var(--ink);padding:8px 10px;width:100%}
+#ask .btns{display:flex;justify-content:flex-end;gap:8px}
+#toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:grid;gap:8px;z-index:50;width:max-content;max-width:92vw}
+.toast{background:var(--ink);color:#fff;padding:9px 14px;display:flex;gap:14px;align-items:center;border-left:5px solid var(--gold);box-shadow:3px 3px 0 rgba(0,0,0,.25)}
+.toast button{background:none;border:1px solid #fff;color:#fff;padding:1px 9px;font-weight:600}
+.skeleton{color:var(--muted)}
+.mnav{display:none}
+.fdet>summary{display:none}
+@media (max-width:980px){
+  body{display:block}
+  header.top{padding:12px 14px;gap:8px 12px}
+  header.top h1{font-size:26px}
+  header.top p{display:none}
+  main{grid-template-columns:1fr;padding:12px;gap:14px}
+  footer.site{padding:6px 14px calc(84px + env(safe-area-inset-bottom))}
+  .panel{max-height:none}
+  body[data-view=find] #listpanel,body[data-view=list] #finder{display:none}
+  .mnav{display:grid;grid-template-columns:1fr 1fr;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+  .mnav button{background:none;border:0;border-top:4px solid transparent;color:#d9d2c3;font-weight:700;padding:13px 8px;font-size:15px}
+  .mnav button[aria-pressed=true]{color:var(--gold);border-top-color:var(--gold)}
+  .mnav .count{display:inline-block;min-width:24px;padding:0 7px;margin-left:6px;border-radius:99px;background:var(--red);color:#fff;font-size:12.5px;line-height:20px}
+  #toasts{bottom:calc(84px + env(safe-area-inset-bottom))}
+  .fdet>summary{display:block;list-style:none;cursor:pointer;font-weight:600;font-size:14px;padding:9px 12px;border:2px solid var(--ink);background:#fff}
+  .fdet>summary::-webkit-details-marker{display:none}
+  .fdet>summary::after{content:' \25be'}
+  .fdet[open]>summary{margin-bottom:10px}
+  /* touch targets and no iOS zoom on focus */
+  input,select{font-size:16px}
+  .tool input[type=text],.tool input[type=search],.tool input[type=number],.tool select{padding:10px 10px}
+  .filters input[type=checkbox],.ltools input[type=checkbox]{width:20px;height:20px}
+  .filters label{min-height:32px}
+  .tabs button{padding:9px 14px;font-size:14px}
+  .btn{padding:10px 14px}
+  .btn.sm{padding:9px 12px;font-size:13.5px}
+  .chip{padding:8px 13px;font-size:13.5px}
+  .listpick{width:100%}
+  .listpick select{flex:1;max-width:none;padding:9px 8px}
+  .ltools{gap:10px 14px}
+  .ltools label{min-height:32px}
+  /* results */
+  .results{max-height:none;overflow:visible}
+  .sumbar{top:0}
+  details.grp>summary{flex-wrap:wrap;padding:11px 14px}
+  .gname{flex:1 1 100%}
+  .irow{flex-wrap:wrap;padding:9px 14px;gap:4px 8px}
+  .irow .d{width:100%}
+  .irow .link{flex:1 1 0;min-width:40%;padding:6px 0;font-size:15px}
+  .add{width:44px;height:44px;font-size:20px}
+  /* list rows: counter | checkbox | title, actions underneath */
+  .row{grid-template-columns:28px 30px minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px}
+  .row .handle{display:none}
+  .row input[type=checkbox]{width:26px;height:26px}
+  .tt{white-space:normal;font-size:15px}
+  .acts{justify-content:flex-end;gap:6px}
+  ol#list.manual .acts{grid-column:1 / -1}
+  ol#list:not(.manual) .acts [data-act=up],ol#list:not(.manual) .acts [data-act=down]{display:none}
+  .acts button,.acts a{width:44px;height:40px;border:1px solid var(--line);background:#fff;font-size:17px}
+  ol#list{max-height:none;overflow:visible}
+  .menu .pop{min-width:min(240px,80vw)}
+  .menu .pop .btn{padding:11px 12px}
+  /* dialogs become bottom sheets */
+  dialog{max-width:100%;width:100%;margin:auto 0 0 0;max-height:92vh;overflow:auto;box-shadow:none;border-width:3px 0 0 0}
+  .dbody{padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+  .detail{grid-template-columns:1fr}
+  .detail .cover{width:130px}
+  .dclose{position:sticky;top:0}
+  .dactions .btn,.where .btn{padding:10px 14px}
+  .wrow{grid-template-columns:1fr}
+  .wrow .note{grid-column:1}
+  .toast{max-width:92vw}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+footer.site{padding:10px 22px 14px;font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+footer.site a{color:var(--red-d)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Reading Order <span>Builder</span></h1>
+  <p>Unofficial fan tool using the community Marvel Metadata API. Metadata only, issues open on marvel.com.</p>
+  <a href="explorer.html" style="color:#fff;font-weight:600;font-size:13px">Creator explorer &rarr;</a>
+  <span class="pill" id="rate" title="Requests this tool has made in the last minute. The API allows 60 per minute.">API 0/60 per min</span>
+</header>
+
+<main>
+  <!-- FINDER -->
+  <section class="panel" id="finder" aria-label="Find issues">
+    <div class="panel-head">
+      <h2>Find issues</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="search" aria-selected="true">Search</button>
+        <button role="tab" data-tab="series" aria-selected="false">Series</button>
+        <button role="tab" data-tab="creator" aria-selected="false">Creator</button>
+      </div>
+    </div>
+    <div class="tool" id="tool"></div>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div class="results" id="results"></div>
+  </section>
+
+  <!-- READING LIST -->
+  <section class="panel" id="listpanel" aria-label="Reading order">
+    <div class="panel-head">
+      <h2>Reading order</h2>
+      <div class="listpick">
+        <select id="listsel" aria-label="Choose list"></select>
+        <button class="btn ghost sm" id="btn-new">New</button>
+        <button class="btn ghost sm" id="btn-rename">Rename</button>
+        <button class="btn ghost sm" id="btn-del">Delete</button>
+      </div>
+    </div>
+    <div class="progress"><div class="bar"><i id="bar"></i></div><span id="pstat">0 issues</span></div>
+    <div class="ltools">
+      <label><input type="checkbox" id="autosort"> Keep sorted by release date</label>
+      <label><input type="checkbox" id="hideread"> Hide read</label>
+      <a class="btn sm" id="btn-next" target="_blank" rel="noopener" style="text-decoration:none;display:none">Continue reading ↗</a>
+      <details class="menu">
+        <summary>Export / import</summary>
+        <div class="pop">
+          <button class="btn ghost sm" data-exp="copy">Copy as Markdown</button>
+          <button class="btn ghost sm" data-exp="md">Download .md</button>
+          <button class="btn ghost sm" data-exp="csv">Download .csv</button>
+          <button class="btn ghost sm" data-exp="json">Download .json</button>
+          <label class="btn ghost sm" style="display:block;margin:0">Import .json<input type="file" id="import" accept="application/json,.json" hidden></label>
+        </div>
+      </details>
+      <button class="btn ghost sm" id="btn-clear">Clear</button>
+    </div>
+    <ol id="list"></ol>
+  </section>
+</main>
+<footer class="site">Unofficial fan project, not affiliated with Marvel Entertainment. Metadata from the community <a href="https://marvel.emreparker.com/" target="_blank" rel="noopener">Marvel Metadata API</a>. Issues open on marvel.com. Marvel and related names are trademarks of their owners.</footer>
+
+<nav class="mnav" aria-label="Sections">
+  <button data-view="find" aria-pressed="true">Find issues</button>
+  <button data-view="list" aria-pressed="false">Reading order<span class="count" id="mcount">0</span></button>
+</nav>
+
+<dialog id="detail"><div class="dbody" id="detailbody"></div></dialog>
+<dialog id="ask"><form method="dialog" id="askform">
+  <h3 id="asktitle"></h3><p class="hint" id="askmsg"></p>
+  <input id="askinput" type="text" maxlength="80">
+  <div class="btns"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok" id="askok">OK</button></div>
+</form></dialog>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- API ---------- */
+const BASE = 'https://marvel.emreparker.com/v1';
+const hits = [];
+const memo = new Map();
+let chain = Promise.resolve();
+
+function updateRate() {
+  const now = Date.now();
+  while (hits.length && now - hits[0] > 60000) hits.shift();
+  const el = $('#rate');
+  el.textContent = `API ${hits.length}/60 per min`;
+  el.classList.toggle('warn', hits.length >= 50);
+}
+setInterval(updateRate, 4000);
+
+function api(path) {
+  if (memo.has(path)) return memo.get(path);
+  const p = chain.then(async () => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      hits.push(Date.now()); updateRate();
+      const r = await fetch(BASE + path);
+      if (r.status === 429) {
+        const wait = (Number(r.headers.get('retry-after')) || 8) * 1000;
+        setStatus(`Rate limited by the API. Waiting ${Math.round(wait / 1000)}s…`);
+        await sleep(wait);
+        continue;
+      }
+      if (r.status === 404) { const e = new Error('Not found. Check the ID.'); e.status = 404; throw e; }
+      if (!r.ok) throw new Error(`API error ${r.status}`);
+      return r.json();
+    }
+    throw new Error('Still rate limited. Try again in a minute.');
+  });
+  chain = p.catch(() => {}).then(() => sleep(120));
+  memo.set(path, p);
+  p.catch(() => memo.delete(path));
+  return p;
+}
+
+const CACHE_PFX = 'mro.cache.', CACHE_TTL = 12 * 3600e3;
+function cacheGet(k) {
+  try { const v = JSON.parse(localStorage.getItem(CACHE_PFX + k)); if (v && Date.now() - v.t < CACHE_TTL) return v.d; } catch {}
+  return null;
+}
+function cacheSet(k, d) {
+  try { localStorage.setItem(CACHE_PFX + k, JSON.stringify({ t: Date.now(), d })); }
+  catch { try { Object.keys(localStorage).filter(x => x.startsWith(CACHE_PFX)).forEach(x => localStorage.removeItem(x)); } catch {} }
+}
+
+async function fetchAll(path, onProgress) {
+  const hit = cacheGet(path); if (hit) return hit;
+  let items = [], offset = 0, meta = null;
+  for (;;) {
+    const d = await api(`${path}?limit=200&offset=${offset}`);
+    meta = meta || d;
+    items = items.concat(d.items);
+    onProgress && onProgress(items.length, d.total);
+    if (!d.has_next || !d.items.length) break;
+    offset += d.items.length;
+  }
+  const out = { name: meta.series_name || meta.creatorName, items };
+  cacheSet(path, out);
+  return out;
+}
+
+/* ---------- issue model ---------- */
+const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const norm = i => ({
+  id: i.id, title: i.title, issueNumber: i.issueNumber, seriesId: i.seriesId, seriesName: i.seriesName,
+  onSaleDate: i.onSaleDate || null, unlimitedDate: i.unlimitedDate || null,
+  detailUrl: i.detailUrl || `https://www.marvel.com/comics/issue/${i.id}/${slug(i.title)}`,
+  roles: i.roles || (i.role ? [i.role] : [])
+});
+const unknownDate = s => { if (!s) return true; const y = +s.slice(0, 4); return !(y >= 1939 && y < 2029); };
+const fmtDate = s => unknownDate(s) ? 'Date TBD'
+  : new Date(s.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+const dkey = i => unknownDate(i.onSaleDate) ? '9999' : i.onSaleDate.slice(0, 10);
+const cmpIssue = (a, b) => dkey(a).localeCompare(dkey(b)) || (a.seriesName || '').localeCompare(b.seriesName || '')
+  || (parseFloat(a.issueNumber) || 0) - (parseFloat(b.issueNumber) || 0) || a.id - b.id;
+const isMain = i => /^\d+$/.test(String(i.issueNumber));
+// Heuristic: collected editions (TPB, hardcovers, omnibuses) are catalogued like series. Hide them when asked.
+const isCollected = i => {
+  const s = i.seriesName || '', t = i.title || '';
+  const letters = s.replace(/[^A-Za-z]/g, '');
+  return /\b(tpb|hc|omnibus|premiere|treasury)\b/i.test(s) || /\((hardcover|trade paperback|softcover|graphic novel|digest|omnibus)\)/i.test(t)
+    || /\bvol(ume|\.)\s*\d+/i.test(s) || (letters.length > 5 && letters === letters.toUpperCase());
+};
+const yearOf = i => unknownDate(i.onSaleDate) ? null : +i.onSaleDate.slice(0, 4);
+
+/* ---------- storage: reading lists ---------- */
+const KEY = 'marvel-reading-order.v1';
+function loadStore() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.lists && s.lists[s.current]) return s;
+  } catch {}
+  return { current: 'My reading order', lists: { 'My reading order': { items: [], autosort: true, hideRead: false } } };
+}
+let store = loadStore();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+const cur = () => store.lists[store.current];
+const inList = () => new Set(cur().items.map(i => i.id));
+
+/* ---------- toast / modal ---------- */
+function toast(msg, undo) {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.innerHTML = `<span>${esc(msg)}</span>`;
+  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { undo(); t.remove(); }; t.append(b); }
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), undo ? 8000 : 3500);
+}
+function ask({ title, msg = '', value = null, ok = 'OK' }) {
+  return new Promise(res => {
+    const d = $('#ask'), inp = $('#askinput');
+    $('#asktitle').textContent = title; $('#askmsg').textContent = msg;
+    inp.style.display = value === null ? 'none' : ''; inp.value = value ?? '';
+    $('#askok').textContent = ok;
+    d.onclose = () => res(d.returnValue === 'ok' ? (value === null ? true : inp.value.trim()) : null);
+    d.returnValue = ''; d.showModal(); if (value !== null) inp.select();
+  });
+}
+
+/* ---------- finder state ---------- */
+const finder = {
+  tab: 'search',
+  search: { q: '', items: null },
+  series: { id: '', name: '', items: null },
+  creator: { id: '', name: '', items: null },
+  f: { main: false, single: true, coll: false, mu: false, role: '', series: '', from: '', to: '' },
+  open: new Map(),
+  shown: new Map()
+};
+const PRESETS = [
+  { label: 'Hickman\u2019s Avengers \u2192 Secret Wars', run: () => loadCreator(11743, 'Jonathan Hickman', { role: 'writer', series: 'avengers|infinity|secret wars', from: '2012', to: '2016', main: true }) },
+  { label: 'Civil War', run: () => { finder.search.q = 'civil war'; setTab('search'); doSearch(); } },
+  { label: 'House of X', run: () => { finder.search.q = 'house of x'; setTab('search'); doSearch(); } },
+  { label: 'Secret Wars (2015)', run: () => browseSeries(19648) }
+];
+const chipsHtml = () => `<div class="chips">${PRESETS.map((p, n) => `<button class="chip" data-preset="${n}">${esc(p.label)}</button>`).join('')}</div>`;
+
+function setStatus(msg, err) { const s = $('#status'); s.textContent = msg || ''; s.classList.toggle('err', !!err); }
+
+function setTab(tab) {
+  finder.tab = tab;
+  $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  buildTool(); renderResults(); setStatus('');
+}
+
+function filterRow(kind) {
+  const open = matchMedia('(max-width:980px)').matches ? '' : ' open';
+  return `<details class="fdet"${open}><summary>Filters</summary>${filterInner(kind)}</details>`;
+}
+function filterInner(kind) {
+  const f = finder.f;
+  const main = `<label><input type="checkbox" data-f="main" ${f.main ? 'checked' : ''}> Main numbering only</label>
+    <label title="Hides trade paperbacks, hardcovers and omnibuses (best guess from names)"><input type="checkbox" data-f="single" ${f.single && !f.coll ? 'checked' : ''} ${f.coll ? 'disabled' : ''}> Hide collected editions</label>
+    <label title="Show only trade paperbacks, hardcovers and omnibuses"><input type="checkbox" data-f="coll" ${f.coll ? 'checked' : ''}> Collected only</label>`;
+  const mu = `<label title="Only issues with a Marvel Unlimited date"><input type="checkbox" data-f="mu" ${f.mu ? 'checked' : ''}> On Marvel Unlimited</label>`;
+  if (kind !== 'creator') return `<div class="filters">${main}${kind === 'search' || kind === 'series' ? mu : ''}</div>`;
+  const roles = [...new Set((finder.creator.items || []).flatMap(i => i.roles))].sort();
+  return `<div class="filters">
+    <label>Role <select data-f="role"><option value="">Any</option>${roles.map(r => `<option ${f.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
+    <label>Series contains <input type="text" data-f="series" value="${esc(f.series)}" placeholder="avengers | infinity"></label>
+    <label>From <input type="number" data-f="from" value="${esc(f.from)}" placeholder="2012"></label>
+    <label>To <input type="number" data-f="to" value="${esc(f.to)}" placeholder="2016"></label>
+    ${main}</div>`;
+}
+
+function buildTool() {
+  const t = $('#tool');
+  if (finder.tab === 'search') {
+    t.innerHTML = `<form id="f-search"><input type="search" id="q" placeholder="Search issue titles, e.g. secret wars" value="${esc(finder.search.q)}" aria-label="Search issues"><button class="btn">Search</button></form>
+      ${filterRow('search')}${finder.search.items ? '' : chipsHtml()}`;
+  } else if (finder.tab === 'series') {
+    t.innerHTML = `<form id="f-series"><input type="number" id="sid" placeholder="Series ID" value="${esc(finder.series.id)}" aria-label="Series ID"><button class="btn">Load series</button></form>
+      <p class="hint">Easiest way in: search a title, then press <b>Browse series</b> on a result.</p>${filterRow('series')}`;
+  } else {
+    t.innerHTML = `<form id="f-creator"><input type="number" id="cid" placeholder="Creator ID, e.g. 11743" value="${esc(finder.creator.id)}" aria-label="Creator ID"><button class="btn">Load run</button></form>
+      <p class="hint">The API has no creator search. Open any issue and click a creator\u2019s name to load their full run.</p>
+      ${finder.creator.items ? `<a class="hint" href="explorer.html?creator=${esc(finder.creator.id)}">Open timeline and collaborators for this creator \u2197</a>${filterRow('creator')}` : chipsHtml()}`;
+  }
+}
+
+function applyFilters(items, tab) {
+  const f = finder.f;
+  let out = items;
+  if (f.main) out = out.filter(isMain);
+  if (f.coll) out = out.filter(isCollected);
+  else if (f.single) out = out.filter(i => !isCollected(i));
+  if (f.mu && tab !== 'creator') out = out.filter(i => i.unlimitedDate);
+  if (tab === 'creator') {
+    if (f.role) out = out.filter(i => i.roles.includes(f.role));
+    const terms = f.series.split('|').map(s => s.trim().toLowerCase()).filter(Boolean);
+    if (terms.length) out = out.filter(i => terms.some(t => (i.seriesName || '').toLowerCase().includes(t)));
+    const from = parseInt(f.from), to = parseInt(f.to);
+    if (from) out = out.filter(i => (yearOf(i) ?? 9999) >= from);
+    if (to) out = out.filter(i => (yearOf(i) ?? 9999) <= to);
+  }
+  return out;
+}
+
+function renderResults() {
+  const el = $('#results');
+  const data = finder[finder.tab].items;
+  if (!data) {
+    el.innerHTML = `<div class="empty"><b>Start anywhere</b>Search a title, load a series, or pull a creator\u2019s whole run. Press + to add issues to your reading order.</div>`;
+    return;
+  }
+  const items = applyFilters(data, finder.tab).slice().sort(cmpIssue);
+  finder.shown = new Map(items.map(i => [i.id, i]));
+  if (!items.length) { el.innerHTML = `<div class="empty"><b>Nothing here</b>No issues match. Loosen the filters or try another search.</div>`; return; }
+
+  const groups = new Map();
+  items.forEach(i => { if (!groups.has(i.seriesId)) groups.set(i.seriesId, []); groups.get(i.seriesId).push(i); });
+  const ids = inList();
+  const row = i => `<li class="irow"><span class="d">${fmtDate(i.onSaleDate)}</span>
+    <button class="link" data-act="detail" data-id="${i.id}">${esc(i.title)}</button>
+    ${i.roles.map(r => `<span class="tag">${esc(r)}</span>`).join('')}
+    ${i.unlimitedDate ? '<span class="tag mu" title="On Marvel Unlimited">MU</span>' : ''}
+    <button class="add" data-act="add" data-id="${i.id}" ${ids.has(i.id) ? 'disabled' : ''} aria-label="Add ${esc(i.title)} to reading order">${ids.has(i.id) ? '\u2713' : '+'}</button></li>`;
+
+  let html = `<div class="sumbar"><span>${items.length} of ${data.length} issues \u00b7 ${groups.size} series</span>
+    <button class="btn sm" data-act="add-all" id="addall">Add all shown</button></div>`;
+  for (const [sid, arr] of groups) {
+    const open = finder.open.has(sid) ? finder.open.get(sid) : groups.size <= 3;
+    const name = arr[0].seriesName;
+    html += `<details class="grp" data-sid="${sid}" ${open ? 'open' : ''}>
+      <summary><span class="gname">${esc(name)}</span><span class="gcount">${arr.length} issue${arr.length > 1 ? 's' : ''}</span>
+      ${finder.tab !== 'series' ? `<button class="btn ghost sm" data-act="browse" data-sid="${sid}">Browse series</button>` : ''}
+      <button class="btn ghost sm" data-act="add-group" data-sid="${sid}">Add ${arr.length}</button></summary>
+      <ul class="irows">${arr.map(row).join('')}</ul></details>`;
+  }
+  const keep = el.scrollTop;
+  el.innerHTML = html; el.scrollTop = keep;
+  syncAdd();
+}
+
+function syncAdd() {
+  const ids = inList();
+  $$('#results [data-act=add]').forEach(b => { const on = ids.has(+b.dataset.id); b.disabled = on; b.textContent = on ? '\u2713' : '+'; });
+  const fresh = [...finder.shown.keys()].filter(id => !ids.has(id)).length;
+  const b = $('#addall'); if (b) { b.textContent = fresh ? `Add all shown (${fresh})` : 'All added'; b.disabled = !fresh; }
+}
+
+/* ---------- loaders ---------- */
+async function doSearch() {
+  const q = finder.search.q.trim(); if (!q) return;
+  setStatus(`Searching \u201c${q}\u201d\u2026`);
+  try {
+    const d = await api(`/search/issues?q=${encodeURIComponent(q)}&limit=200`);
+    finder.search.items = d.items.map(norm);
+    buildTool(); renderResults();
+    setStatus(d.items.length >= 200 ? 'Showing the first 200 matches. Use Browse series for a full run.' : '');
+  } catch (e) { setStatus(e.message, true); }
+}
+
+async function browseSeries(id) {
+  id = parseInt(id); if (!id) return;
+  finder.series.id = id; finder.series.items = null;
+  setTab('series'); setStatus('Loading series\u2026');
+  try {
+    const d = await fetchAll(`/series/${id}/issues`, (n, t) => setStatus(`Loading series\u2026 ${n}/${t}`));
+    finder.series.name = d.name; finder.series.items = d.items.map(norm);
+    buildTool(); renderResults(); setStatus(`${d.name}: ${d.items.length} issues`);
+  } catch (e) { setStatus(e.message, true); renderResults(); }
+}
+
+async function loadCreator(id, name, filters) {
+  id = parseInt(id); if (!id) return;
+  Object.assign(finder.f, { role: '', series: '', from: '', to: '', main: false, single: true, coll: false }, filters || {});
+  finder.creator.id = id; finder.creator.items = null;
+  setTab('creator'); setStatus('Loading creator\u2019s run\u2026');
+  try {
+    const d = await fetchAll(`/creators/${id}/issues`, (n, t) => setStatus(`Loading ${name || 'creator'}\u2026 ${n}/${t}`));
+    const byId = new Map();
+    d.items.forEach(i => { const n = norm(i); const ex = byId.get(n.id); if (ex) ex.roles = [...new Set([...ex.roles, ...n.roles])]; else byId.set(n.id, n); });
+    finder.creator.name = d.name; finder.creator.items = [...byId.values()];
+    buildTool(); renderResults(); setStatus(`${d.name}: ${byId.size} issues across ${new Set([...byId.values()].map(i => i.seriesId)).size} series`);
+  } catch (e) { setStatus(e.message, true); renderResults(); }
+}
+
+/* ---------- list operations ---------- */
+function addIssues(items) {
+  const L = cur(), snap = L.items.slice(), have = new Set(L.items.map(i => i.id));
+  let added = 0, skipped = 0;
+  items.forEach(i => { if (have.has(i.id)) { skipped++; return; } have.add(i.id); const { roles, ...rest } = i; L.items.push({ ...rest, read: false }); added++; });
+  if (!added) { toast('Already in your list.'); return; }
+  if (L.autosort) L.items.sort(cmpIssue);
+  save(); renderList(); syncAdd();
+  toast(`Added ${added} issue${added > 1 ? 's' : ''}${skipped ? `, ${skipped} already there` : ''}.`, () => { L.items = snap; save(); renderList(); syncAdd(); });
+}
+
+function renderList() {
+  const L = cur();
+  const sel = $('#listsel');
+  sel.innerHTML = Object.keys(store.lists).map(n => `<option ${n === store.current ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('#autosort').checked = !!L.autosort; $('#hideread').checked = !!L.hideRead;
+  const total = L.items.length, read = L.items.filter(i => i.read).length;
+  $('#bar').style.width = total ? `${(read / total) * 100}%` : '0';
+  $('#pstat').textContent = total ? `${read}/${total} read` : '0 issues';
+  $('#mcount').textContent = total;
+  const next = L.items.find(i => !i.read);
+  const nb = $('#btn-next'); nb.style.display = next ? '' : 'none'; if (next) { nb.href = next.detailUrl; nb.title = next.title; }
+  const ol = $('#list'); ol.classList.toggle('manual', !L.autosort);
+  if (!total) { ol.innerHTML = `<li class="empty"><b>Your list is empty</b>Add issues from the left. With sorting on, they fall into release order automatically.</li>`; return; }
+  const rows = L.items.filter(i => !(L.hideRead && i.read));
+  ol.innerHTML = rows.map(i => `<li class="row ${i.read ? 'read' : ''} ${next && next.id === i.id ? 'next' : ''}" data-id="${i.id}" draggable="${matchMedia('(max-width:980px)').matches ? 'false' : 'true'}">
+    <span class="handle" title="Drag to reorder" aria-hidden="true">\u22ee\u22ee</span>
+    <input type="checkbox" data-act="read" ${i.read ? 'checked' : ''} aria-label="Mark ${esc(i.title)} as read">
+    <div style="min-width:0"><button class="tt" data-act="detail" title="${esc(i.title)}">${esc(i.title)}</button>
+      <div class="sub"><span>${fmtDate(i.onSaleDate)}</span>${i.unlimitedDate ? '<span class="tag mu">MU</span>' : ''}${next && next.id === i.id ? '<span class="next-flag">NEXT UP</span>' : ''}</div></div>
+    <div class="acts"><button data-act="up" title="Move up" aria-label="Move up">\u2191</button><button data-act="down" title="Move down" aria-label="Move down">\u2193</button>
+      <a href="${esc(i.detailUrl)}" target="_blank" rel="noopener" title="Open on marvel.com" aria-label="Open on marvel.com">\u2197</a>
+      <button class="x" data-act="remove" title="Remove" aria-label="Remove">\u2715</button></div></li>`).join('');
+}
+
+function moveItem(id, toIndex) {
+  const L = cur(), from = L.items.findIndex(i => i.id === id); if (from < 0) return;
+  const [it] = L.items.splice(from, 1); L.items.splice(Math.max(0, Math.min(toIndex, L.items.length)), 0, it);
+  if (L.autosort) { L.autosort = false; toast('Manual order on. Release-date sorting turned off.'); }
+  save(); renderList();
+}
+
+/* ---------- where to read (legal sources only) ---------- */
+const seriesBase = name => String(name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+function whereToRead(i) {
+  const base = seriesBase(i.seriesName), q = encodeURIComponent(base);
+  const a = (href, label) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)} \u2197</a>`;
+  const mu = i.unlimitedDate && !unknownDate(i.unlimitedDate)
+    ? `<span class="ok">On Marvel Unlimited</span> since ${fmtDate(i.unlimitedDate)}`
+    : 'Not listed on Marvel Unlimited in this data';
+  return `<div class="where"><h4>Where to read</h4>
+    <div class="wrow"><b>Subscription</b><div class="lnks"><span>${mu}</span>${a(i.detailUrl, 'Open on marvel.com')}</div>
+      <span class="note">Marvel Unlimited needs a subscription. Newer issues usually arrive months after release.</span></div>
+    <div class="wrow"><b>Free at library</b><div class="lnks">${a(`https://www.overdrive.com/search?q=${q}`, 'Libby / OverDrive')}${a(`https://www.hoopladigital.com/search?q=${q}&scope=everything`, 'Hoopla')}</div>
+      <span class="note">Needs a library card. Collections are more common than single issues.</span></div>
+    <div class="wrow"><b>Buy</b><div class="lnks">${a(`https://www.amazon.com/s?k=${q}+graphic+novel`, 'Amazon')}${a('https://www.comicshoplocator.com/', 'Find a comic shop')}</div></div>
+    <div class="wrow"><b>Collected</b><div class="lnks"><button class="btn ghost sm" data-act="collected" data-name="${esc(base)}">Find collected editions here</button></div>
+      <span class="note">Trades and hardcovers are often the cheapest way to read a whole run.</span></div></div>`;
+}
+
+/* ---------- detail dialog ---------- */
+async function openDetail(id) {
+  const d = $('#detail'), b = $('#detailbody');
+  b.innerHTML = `<p class="skeleton">Loading issue\u2026</p>`; if (!d.open) d.showModal();
+  try {
+    const i = await api(`/issues/${id}`);
+    const cover = i.cover ? `${i.cover.path.replace(/^http:/, 'https:')}/portrait_xlarge.${i.cover.extension}` : '';
+    const mine = inList().has(i.id), n = norm(i);
+    b.innerHTML = `<button class="btn ghost sm dclose" data-act="close">Close</button>
+      <div class="detail"><div class="cover" ${cover ? `style="background-image:url('${esc(cover)}')"` : ''} role="img" aria-label="Cover"></div>
+      <div><h3>${esc(i.title)}</h3>
+        <div class="meta"><span>On sale ${fmtDate(i.onSaleDate)}</span>${i.pageCount ? `<span>${i.pageCount} pages</span>` : ''}${i.unlimitedDate ? '<span>On Marvel Unlimited</span>' : ''}</div>
+        <p>${esc(i.description || 'No description available.')}</p>
+        <div class="creators">${(i.creators || []).map(c => `<button class="chip" data-act="creator" data-cid="${c.id}" data-cname="${esc(c.name)}" title="Load ${esc(c.name)}\u2019s full run">${esc(c.name)}<small>${esc(c.role)}</small></button>`).join('')}</div>
+        ${whereToRead(i)}
+        <div class="dactions"><button class="btn" data-act="detail-add" ${mine ? 'disabled' : ''}>${mine ? 'In your list \u2713' : 'Add to reading order'}</button>
+          <button class="btn ghost" data-act="series" data-sid="${i.seriesId}">Browse ${esc(i.seriesName)}</button>
+          <a class="btn ghost" style="text-decoration:none" href="${esc(i.detailUrl)}" target="_blank" rel="noopener">Open on marvel.com \u2197</a></div></div></div>`;
+    b._issue = n;
+  } catch (e) { b.innerHTML = `<button class="btn ghost sm dclose" data-act="close">Close</button><p class="err">${esc(e.message)}</p>`; }
+}
+
+/* ---------- export / import ---------- */
+function fileName(ext) { return store.current.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() + '.' + ext; }
+const toMarkdown = () => `# ${store.current}\n\n` + cur().items.map((i, n) => `${n + 1}. [${i.title}](${i.detailUrl}) \u2014 ${fmtDate(i.onSaleDate)}${i.read ? ' \u2713' : ''}`).join('\n') + '\n';
+const csvq = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const toCsv = () => ['order,title,series,issue,on_sale,read,marvel_unlimited,url,id',
+  ...cur().items.map((i, n) => [n + 1, i.title, i.seriesName, i.issueNumber, i.onSaleDate ? i.onSaleDate.slice(0, 10) : '', i.read, !!i.unlimitedDate, i.detailUrl, i.id].map(csvq).join(','))].join('\n') + '\n';
+const toJson = () => JSON.stringify({ name: store.current, exportedAt: new Date().toISOString(), items: cur().items }, null, 2);
+function download(name, text, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {} t.remove(); return ok;
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'f-search') { finder.search.q = $('#q').value; doSearch(); }
+  if (e.target.id === 'f-series') browseSeries($('#sid').value);
+  if (e.target.id === 'f-creator') loadCreator($('#cid').value);
+});
+$('.tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
+$('#tool').addEventListener('click', e => { const c = e.target.closest('[data-preset]'); if (c) PRESETS[+c.dataset.preset].run(); });
+let ft; $('#tool').addEventListener('input', e => {
+  const k = e.target.dataset.f; if (!k) return;
+  finder.f[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  clearTimeout(ft); ft = setTimeout(renderResults, e.target.type === 'text' || e.target.type === 'number' ? 200 : 0);
+});
+$('#results').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.sid) finder.open.set(+d.dataset.sid, d.open); }, true);
+$('#results').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'detail') openDetail(+b.dataset.id);
+  else if (act === 'add') addIssues([finder.shown.get(+b.dataset.id)]);
+  else if (act === 'add-all') addIssues([...finder.shown.values()]);
+  else if (act === 'add-group') { e.preventDefault(); addIssues([...finder.shown.values()].filter(i => i.seriesId === +b.dataset.sid)); }
+  else if (act === 'browse') { e.preventDefault(); browseSeries(b.dataset.sid); }
+});
+
+/* list panel */
+const listEl = $('#list');
+const rowId = el => { const r = el.closest('.row'); return r ? +r.dataset.id : null; };
+listEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = rowId(b), L = cur(), idx = L.items.findIndex(i => i.id === id);
+  if (b.dataset.act === 'detail') openDetail(id);
+  else if (b.dataset.act === 'up') moveItem(id, idx - 1);
+  else if (b.dataset.act === 'down') moveItem(id, idx + 1);
+  else if (b.dataset.act === 'remove') {
+    const snap = L.items.slice(); L.items.splice(idx, 1); save(); renderList(); syncAdd();
+    toast('Removed.', () => { L.items = snap; save(); renderList(); syncAdd(); });
+  }
+});
+listEl.addEventListener('change', e => {
+  if (e.target.dataset.act !== 'read') return;
+  const it = cur().items.find(i => i.id === rowId(e.target)); if (it) { it.read = e.target.checked; save(); renderList(); }
+});
+let dragId = null;
+listEl.addEventListener('dragstart', e => { const r = e.target.closest('.row'); if (!r) return; dragId = +r.dataset.id; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragId)); });
+listEl.addEventListener('dragend', () => { dragId = null; $$('.row', listEl).forEach(r => r.classList.remove('dragging', 'drop-before', 'drop-after')); });
+listEl.addEventListener('dragover', e => {
+  const r = e.target.closest('.row'); if (!r || dragId === null) return; e.preventDefault();
+  const before = e.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2;
+  $$('.row', listEl).forEach(x => x.classList.remove('drop-before', 'drop-after'));
+  r.classList.add(before ? 'drop-before' : 'drop-after');
+});
+listEl.addEventListener('drop', e => {
+  const r = e.target.closest('.row'); if (!r || dragId === null) return; e.preventDefault();
+  const before = e.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2;
+  const L = cur(), targetId = +r.dataset.id; if (targetId === dragId) return;
+  const from = L.items.findIndex(i => i.id === dragId); const [it] = L.items.splice(from, 1);
+  let to = L.items.findIndex(i => i.id === targetId); if (!before) to++;
+  L.items.splice(to, 0, it);
+  if (L.autosort) { L.autosort = false; toast('Manual order on. Release-date sorting turned off.'); }
+  save(); renderList();
+});
+
+$('#autosort').addEventListener('change', e => { const L = cur(); L.autosort = e.target.checked; if (L.autosort) L.items.sort(cmpIssue); save(); renderList(); });
+$('#hideread').addEventListener('change', e => { cur().hideRead = e.target.checked; save(); renderList(); });
+$('#listsel').addEventListener('change', e => { store.current = e.target.value; save(); renderList(); syncAdd(); });
+$('#btn-new').onclick = async () => {
+  const n = await ask({ title: 'New list', value: '', ok: 'Create' }); if (!n) return;
+  if (store.lists[n]) { toast('A list with that name exists.'); return; }
+  store.lists[n] = { items: [], autosort: true, hideRead: false }; store.current = n; save(); renderList(); syncAdd();
+};
+$('#btn-rename').onclick = async () => {
+  const n = await ask({ title: 'Rename list', value: store.current, ok: 'Rename' }); if (!n || n === store.current) return;
+  if (store.lists[n]) { toast('A list with that name exists.'); return; }
+  const out = {}; for (const k of Object.keys(store.lists)) out[k === store.current ? n : k] = store.lists[k];
+  store.lists = out; store.current = n; save(); renderList();
+};
+$('#btn-del').onclick = async () => {
+  if (!await ask({ title: `Delete \u201c${store.current}\u201d?`, msg: 'This removes the list and its read marks. It cannot be undone.', ok: 'Delete' })) return;
+  delete store.lists[store.current];
+  if (!Object.keys(store.lists).length) store.lists['My reading order'] = { items: [], autosort: true, hideRead: false };
+  store.current = Object.keys(store.lists)[0]; save(); renderList(); syncAdd();
+};
+$('#btn-clear').onclick = () => {
+  const L = cur(); if (!L.items.length) return;
+  const snap = L.items.slice(); L.items = []; save(); renderList(); syncAdd();
+  toast('List cleared.', () => { L.items = snap; save(); renderList(); syncAdd(); });
+};
+$('.menu .pop').addEventListener('click', async e => {
+  const b = e.target.closest('[data-exp]'); if (!b) return;
+  if (!cur().items.length) { toast('Nothing to export yet.'); return; }
+  const k = b.dataset.exp;
+  if (k === 'copy') toast(await copyText(toMarkdown()) ? 'Markdown copied.' : 'Copy failed. Try the .md download.');
+  if (k === 'md') download(fileName('md'), toMarkdown(), 'text/markdown');
+  if (k === 'csv') download(fileName('csv'), toCsv(), 'text/csv');
+  if (k === 'json') download(fileName('json'), toJson(), 'application/json');
+  $('.menu').open = false;
+});
+$('#import').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.items)) throw 0;
+    let name = String(d.name || f.name.replace(/\.json$/i, '') || 'Imported'), k = name, n = 2;
+    while (store.lists[k]) k = `${name} (${n++})`;
+    store.lists[k] = { items: d.items.filter(i => i && i.id && i.title).map(i => ({ ...i, read: !!i.read })), autosort: false, hideRead: false };
+    store.current = k; save(); renderList(); syncAdd(); toast(`Imported \u201c${k}\u201d.`);
+  } catch { toast('That file is not a reading-order export.'); }
+  $('.menu').open = false;
+});
+
+/* detail dialog */
+$('#detail').addEventListener('click', e => {
+  const d = $('#detail'), body = $('#detailbody');
+  if (e.target === d) return d.close();
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'close') d.close();
+  if (b.dataset.act === 'detail-add') { addIssues([body._issue]); b.disabled = true; b.textContent = 'In your list \u2713'; }
+  if (b.dataset.act === 'creator') { d.close(); loadCreator(b.dataset.cid, b.dataset.cname); }
+  if (b.dataset.act === 'series') { d.close(); browseSeries(b.dataset.sid); }
+  if (b.dataset.act === 'collected') {
+    d.close(); Object.assign(finder.f, { coll: true, single: false, main: false, mu: false });
+    finder.search.q = b.dataset.name; setTab('search'); doSearch();
+  }
+});
+
+/* phone: one panel at a time */
+function setView(v) {
+  document.body.dataset.view = v;
+  $$('.mnav button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+  window.scrollTo({ top: 0 });
+}
+$('.mnav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view); });
+
+/* boot */
+buildTool(); renderResults(); renderList(); updateRate();
+setView(cur().items.length ? 'list' : 'find'); window.scrollTo({ top: 0 });
+</script>
+</body>
+</html>

@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Creator Explorer · Marvel Metadata API</title>
+<meta name="description" content="Explore a Marvel creator's career as a timeline and see who they worked with most, with a next-stop planner for collaborators.">
+<meta name="theme-color" content="#16130f">
+<meta property="og:title" content="Marvel Creator Explorer">
+<meta property="og:description" content="Explore a Marvel creator's career as a timeline and see who they worked with most, with a next-stop planner for collaborators.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f3eee3; --card:#fffdf8; --ink:#16130f; --muted:#6b645a; --line:#d9d1c1;
+  --red:#d3241c; --red-d:#a81a14; --gold:#f6c619; --green:#1f7a4d;
+  --g-writer:#d3241c; --g-art:#1d5fa8; --g-color:#c98a00; --g-letter:#6b645a; --g-editor:#7a4aa0; --g-other:#2e8b6a;
+  --shadow:4px 4px 0 var(--ink);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;
+  background-image:radial-gradient(rgba(22,19,15,.07) 1px,transparent 1.2px);background-size:9px 9px}
+h1,h2{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.04em;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+a{color:var(--red-d)}
+
+header.top{display:flex;align-items:center;gap:16px;padding:12px 22px;background:var(--ink);color:#fff;flex-wrap:wrap}
+header.top h1{font-size:30px;line-height:1}
+header.top h1 span{color:var(--red)}
+header.top p{margin:0;color:#c9c2b4;font-size:13px;flex:1;min-width:200px}
+header.top a{color:#fff;font-weight:600;font-size:13px}
+.pill{font-size:12px;background:#2c2721;border:1px solid #4a4339;border-radius:99px;padding:3px 10px;color:#e8e1d3;white-space:nowrap}
+.pill.warn{background:var(--red);border-color:var(--red);color:#fff}
+
+.wrap{max-width:1320px;margin:0 auto;padding:22px;display:grid;gap:22px}
+.panel{background:var(--card);border:2px solid var(--ink);box-shadow:var(--shadow);min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+.panel-head h2{font-size:26px;line-height:1}
+.panel-head .sub{font-size:13px;color:var(--muted)}
+.pad{padding:12px 14px}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+
+form.find{display:flex;gap:8px;flex-wrap:wrap}
+input[type=number],input[type=text],select{border:2px solid var(--ink);background:#fff;padding:7px 10px;border-radius:0;min-width:0}
+form.find input{width:200px}
+.btn{border:2px solid var(--ink);background:var(--red);color:#fff;font-weight:700;padding:7px 14px;border-radius:0;box-shadow:2px 2px 0 var(--ink)}
+.btn:hover{background:var(--red-d)}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink)}
+.btn.ghost:hover{background:#f0ead9}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{border:1.5px solid var(--ink);background:#fff;border-radius:99px;padding:3px 11px;font-size:12.5px;font-weight:600}
+.chip:hover{background:var(--gold)}
+#status{font-size:13px;color:var(--muted);margin-top:8px}
+#status.err{color:var(--red-d);font-weight:600}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.stat{border:2px solid var(--ink);background:#fff;padding:6px 10px}
+.stat b{display:block;font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:28px;line-height:1.05;letter-spacing:.03em}
+.stat span{font-size:12px;color:var(--muted)}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.filters label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.filters input[type=number]{width:84px}
+.filters input[type=text]{width:180px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 14px;font-size:12.5px;border-bottom:1px solid var(--line)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1px solid var(--ink)}
+
+.hist{padding:8px 14px 0}
+.hist h3,.tl-h{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0;font-weight:600}
+.hist svg{width:100%;height:auto;display:block}
+
+/* timeline */
+.tl-scroll{overflow:auto;max-height:600px;position:relative;border-top:1px solid var(--line);margin-top:8px}
+.tl-axis{position:sticky;top:0;z-index:3;display:flex;background:var(--card);border-bottom:2px solid var(--ink)}
+.tl-corner{position:sticky;left:0;z-index:4;width:var(--lw,220px);flex:none;background:var(--card);border-right:2px solid var(--ink);padding:5px 10px;font-size:12px;color:var(--muted)}
+.tl-body{display:flex}
+.tl-labels{position:sticky;left:0;z-index:2;width:var(--lw,220px);flex:none;background:var(--card);border-right:2px solid var(--ink)}
+.tl-label{height:26px;line-height:26px;padding:0 10px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-label:nth-child(even){background:#faf6ea}
+.tl-label small{color:var(--muted)}
+.tl-body svg a:hover circle{stroke:var(--ink);stroke-width:2}
+.empty{padding:34px 22px;color:var(--muted);text-align:center}
+.empty b{display:block;font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:24px;letter-spacing:.04em;color:var(--ink);margin-bottom:4px}
+
+/* collaboration */
+.scanbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.scanbar .bar{flex:1;min-width:140px;height:10px;border:2px solid var(--ink);background:#fff}
+.scanbar .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+.collab{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:0}
+.graphbox{border-right:1px solid var(--line);min-width:0}
+.graphbox svg{width:100%;height:auto;display:block;background:radial-gradient(circle at 50% 50%,#fffdf8,#f7f1e3)}
+.side{min-width:0;display:flex;flex-direction:column}
+.rank{list-style:none;margin:0;padding:0;max-height:380px;overflow:auto}
+.rank li button{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 12px}
+.rank li button:hover,.rank li button[aria-pressed=true]{background:#fff6cf}
+.rank .n{color:var(--muted);font-size:12px;text-align:right}
+.rank .nm{min-width:0}
+.rank .nm b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank .meter{height:6px;background:#eee7d6;margin-top:3px}
+.rank .meter i{display:block;height:100%}
+.rank .cnt{font-size:12.5px;font-variant-numeric:tabular-nums}
+.card{padding:12px 14px;border-top:2px solid var(--ink);background:#faf6ea;font-size:13.5px}
+.card h3{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:24px;letter-spacing:.03em;margin:0}
+.card ul{margin:6px 0 10px;padding-left:18px}
+.node{cursor:pointer;outline:none}
+.node circle{stroke:var(--ink);stroke-width:1.5}
+.node:focus-visible circle{stroke:var(--gold);stroke-width:4}
+.node text{font:600 11.5px Inter,system-ui,sans-serif;paint-order:stroke;stroke:#fffdf8;stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
+.dim{opacity:.18}
+.edge{stroke-linecap:round}
+dialog{border:2px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:0;background:var(--card);color:var(--ink);max-width:min(760px,94vw);width:100%;max-height:90vh}
+dialog::backdrop{background:rgba(22,19,15,.55)}
+.dbody{padding:18px 20px;overflow:auto;max-height:88vh}
+.dbody h3{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:30px;letter-spacing:.03em;margin:0 0 4px}
+.dbody h4{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:21px;letter-spacing:.04em;margin:18px 0 2px;padding-top:12px;border-top:2px solid var(--ink)}
+.dclose{float:right}
+.slist{list-style:none;margin:8px 0 0;padding:0}
+.srow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dotted var(--line)}
+.srow b{font-size:14px}
+.srow .meta{font-size:12.5px;color:var(--muted)}
+.sbtns{display:flex;gap:6px;flex:none}
+.sbtns a{text-decoration:none}
+.tagc{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--line);padding:0 5px;color:var(--muted);margin-left:6px;vertical-align:1px}
+.tagc.go{border-color:var(--green);color:var(--green);font-weight:700}
+#toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:grid;gap:8px;z-index:50;width:max-content;max-width:92vw}
+.toast{background:var(--ink);color:#fff;padding:9px 14px;border-left:5px solid var(--gold);box-shadow:3px 3px 0 rgba(0,0,0,.25)}
+.toast a{color:var(--gold)}
+.fdet>summary{display:none}
+@media (max-width:900px){.collab{grid-template-columns:1fr}.graphbox{border-right:0;border-bottom:1px solid var(--line)}.wrap{padding:14px}}
+@media (max-width:700px){
+  header.top{padding:12px 14px;gap:8px 12px}
+  header.top h1{font-size:26px}
+  header.top p{display:none}
+  .wrap{padding:12px;gap:14px}
+  input,select{font-size:16px}
+  form.find input{width:auto;flex:1 1 160px}
+  .btn{padding:10px 14px}
+  .btn.sm{padding:9px 12px;font-size:13.5px}
+  .chip{padding:8px 13px;font-size:13.5px}
+  .stats{gap:8px;padding:10px 12px}
+  .stat b{font-size:24px}
+  .fdet{border-bottom:1px solid var(--line)}
+  .fdet>summary{display:block;list-style:none;cursor:pointer;font-weight:600;font-size:14px;padding:10px 14px;background:#faf6ea}
+  .fdet>summary::-webkit-details-marker{display:none}
+  .fdet>summary::after{content:' \25be'}
+  .fdet .filters{border-bottom:0;padding-top:4px}
+  .filters{gap:10px 14px}
+  .filters label{min-height:32px}
+  .filters input[type=checkbox]{width:20px;height:20px}
+  .filters input[type=text]{width:100%}
+  .filters label:has(input[type=text]){flex:1 1 100%}
+  .tl-scroll{max-height:70vh}
+  .tl-corner{padding:5px 8px;font-size:11px}
+  .tl-label{padding:0 8px;font-size:11.5px}
+  .scanbar .bar{flex-basis:100%}
+  .scanbar .btn{flex:1}
+  .rank,.rank li button{max-height:none}
+  .rank li button{padding:12px;min-height:48px}
+  .card{padding:14px}
+  .card .btn{flex:1 1 140px}
+  dialog{max-width:100%;width:100%;margin:auto 0 0 0;max-height:92vh;box-shadow:none;border-width:3px 0 0 0}
+  .dbody{padding:16px 14px calc(18px + env(safe-area-inset-bottom));max-height:90vh}
+  .dclose{position:sticky;top:0}
+  .srow{flex-wrap:wrap}
+  .sbtns{width:100%}
+  .sbtns .btn{flex:1;text-align:center}
+  #toasts{bottom:calc(14px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+footer.site{padding:10px 22px 14px;font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+footer.site a{color:var(--red-d)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Creator <span>Explorer</span></h1>
+  <p>See a creator’s career as a timeline, and who they worked with. Unofficial fan tool using the community Marvel Metadata API.</p>
+  <a href="index.html">← Reading order builder</a>
+  <span class="pill" id="rate" title="Requests made in the last minute. The API allows 60 per minute.">API 0/60 per min</span>
+</header>
+
+<div class="wrap">
+  <section class="panel" aria-label="Choose a creator">
+    <div class="panel-head"><h2>Creator</h2><span class="sub" id="who"></span></div>
+    <div class="pad">
+      <form class="find" id="f-find"><input type="number" id="cid" placeholder="Creator ID, e.g. 11743" aria-label="Creator ID"><button class="btn">Load career</button></form>
+      <p class="hint" style="margin-top:8px">The API has no creator search. Start from a preset, or click a collaborator in the graph to jump to their career. You can also find an ID by opening any issue in the reading builder and clicking a creator’s name.</p>
+      <div class="chips" id="presets"></div>
+      <div id="status" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="tlpanel" aria-label="Timeline" hidden>
+    <div class="panel-head"><h2>Timeline</h2><button class="btn ghost sm" id="btn-addlist">Add these issues to reading order</button></div>
+    <div class="stats" id="stats"></div>
+    <details class="fdet"><summary>Filters</summary><div class="filters" id="filters"></div></details>
+    <div class="legend" id="legend"></div>
+    <div class="hist" id="hist"></div>
+    <div id="timeline"></div>
+  </section>
+
+  <section class="panel" id="cpanel" aria-label="Collaborators" hidden>
+    <div class="panel-head"><h2>Collaborators</h2><span class="sub">Uses the filters above, so narrow the timeline first.</span></div>
+    <div class="scanbar" id="scanbar"></div>
+    <details class="fdet"><summary>Who to include</summary><div class="filters" id="cfilters"></div></details>
+    <div class="collab">
+      <div class="graphbox" id="graph"></div>
+      <div class="side"><ol class="rank" id="rank"></ol><div id="selcard"></div></div>
+    </div>
+  </section>
+</div>
+<footer class="site">Unofficial fan project, not affiliated with Marvel Entertainment. Metadata from the community <a href="https://marvel.emreparker.com/" target="_blank" rel="noopener">Marvel Metadata API</a>. Issues open on marvel.com. Marvel and related names are trademarks of their owners.</footer>
+<dialog id="plan"><div class="dbody" id="planbody"></div></dialog>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- API (same client as the reading builder, with a polite pace) ---------- */
+const BASE = 'https://marvel.emreparker.com/v1';
+const hits = [], memo = new Map();
+let chain = Promise.resolve();
+function prune() { const n = Date.now(); while (hits.length && n - hits[0] > 60000) hits.shift(); }
+function updateRate() { prune(); const el = $('#rate'); el.textContent = `API ${hits.length}/60 per min`; el.classList.toggle('warn', hits.length >= 50); }
+setInterval(updateRate, 3000);
+function api(path) {
+  if (memo.has(path)) return memo.get(path);
+  const p = chain.then(async () => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      for (;;) { prune(); if (hits.length < 52) break; await sleep(hits[0] + 60000 - Date.now() + 150); }
+      hits.push(Date.now()); updateRate();
+      const r = await fetch(BASE + path);
+      if (r.status === 429) { await sleep((Number(r.headers.get('retry-after')) || 10) * 1000); continue; }
+      if (r.status === 404) { const e = new Error('Not found. Check the ID.'); e.status = 404; throw e; }
+      if (!r.ok) throw new Error(`API error ${r.status}`);
+      return r.json();
+    }
+    throw new Error('Rate limited. Try again in a minute.');
+  });
+  chain = p.catch(() => {}).then(() => sleep(100));
+  memo.set(path, p); p.catch(() => memo.delete(path));
+  return p;
+}
+const CP = 'mro.cache.', CTTL = 12 * 3600e3;
+const cacheGet = k => { try { const v = JSON.parse(localStorage.getItem(CP + k)); if (v && Date.now() - v.t < CTTL) return v.d; } catch {} return null; };
+const cacheSet = (k, d) => { try { localStorage.setItem(CP + k, JSON.stringify({ t: Date.now(), d })); } catch {} };
+async function fetchAll(path, onProgress) {
+  const hit = cacheGet(path); if (hit) return hit;
+  let items = [], offset = 0, meta = null;
+  for (;;) {
+    const d = await api(`${path}?limit=200&offset=${offset}`);
+    meta = meta || d; items = items.concat(d.items); onProgress && onProgress(items.length, d.total);
+    if (!d.has_next || !d.items.length) break; offset += d.items.length;
+  }
+  const out = { name: meta.creatorName, items }; cacheSet(path, out); return out;
+}
+
+/* ---------- model helpers ---------- */
+const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const unknownDate = s => { if (!s) return true; const y = +s.slice(0, 4); return !(y >= 1939 && y < 2029); };
+const fmtDate = s => unknownDate(s) ? 'Date TBD' : new Date(s.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+const yearOf = i => unknownDate(i.onSaleDate) ? null : +i.onSaleDate.slice(0, 4);
+const yfrac = s => { const y = +s.slice(0, 4), m = +s.slice(5, 7) - 1, d = +s.slice(8, 10) - 1; return y + (m * 30.4 + d) / 365; };
+const dkey = i => unknownDate(i.onSaleDate) ? '9999' : i.onSaleDate.slice(0, 10);
+const cmpIssue = (a, b) => dkey(a).localeCompare(dkey(b)) || (a.seriesName || '').localeCompare(b.seriesName || '') || (parseFloat(a.issueNumber) || 0) - (parseFloat(b.issueNumber) || 0) || a.id - b.id;
+const isCollected = i => {
+  const s = i.seriesName || '', t = i.title || '', letters = s.replace(/[^A-Za-z]/g, '');
+  return /\b(tpb|hc|omnibus|premiere|treasury)\b/i.test(s) || /\((hardcover|trade paperback|softcover|graphic novel|digest|omnibus)\)/i.test(t)
+    || /\bvol(ume|\.)\s*\d+/i.test(s) || (letters.length > 5 && letters === letters.toUpperCase());
+};
+
+const GROUPS = {
+  writer: { label: 'Writer', color: 'var(--g-writer)' }, art: { label: 'Artist', color: 'var(--g-art)' },
+  color: { label: 'Colorist', color: 'var(--g-color)' }, letter: { label: 'Letterer', color: 'var(--g-letter)' },
+  editor: { label: 'Editor', color: 'var(--g-editor)' }, other: { label: 'Other', color: 'var(--g-other)' }
+};
+const GORDER = ['writer', 'art', 'color', 'letter', 'editor', 'other'];
+function roleGroup(r) {
+  r = String(r || '').toLowerCase();
+  if (/writer|plot|script/.test(r)) return 'writer';
+  if (/penc|inker|artist|illustr|cover|paint|layout|breakdown/.test(r)) return 'art';
+  if (/color/.test(r)) return 'color';
+  if (/letter/.test(r)) return 'letter';
+  if (/edit/.test(r)) return 'editor';
+  return 'other';
+}
+const topGroup = groups => GORDER.find(g => groups.has(g)) || 'other';
+
+function toast(html) {
+  const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = html; $('#toasts').append(t); setTimeout(() => t.remove(), 5000);
+}
+
+/* ---------- state ---------- */
+const state = {
+  id: null, name: '', all: [],
+  f: { group: '', from: '', to: '', series: '', hideColl: true, min: 1 },
+  c: { groups: new Set(['writer', 'art', 'color']), top: 18, links: true, depth: 'first' },
+  selected: null
+};
+const scan = { running: false, abort: false, done: 0, total: 0, details: new Map(), error: '' };
+
+/* ---------- load a creator ---------- */
+function setStatus(m, err) { const s = $('#status'); s.textContent = m || ''; s.classList.toggle('err', !!err); }
+
+function buildItems(d) {
+  const byId = new Map();
+  d.items.forEach(raw => {
+    const role = raw.role || '', ex = byId.get(raw.id);
+    if (ex) { if (role && !ex.roles.includes(role)) ex.roles.push(role); return; }
+    byId.set(raw.id, { id: raw.id, title: raw.title, issueNumber: raw.issueNumber, seriesId: raw.seriesId, seriesName: raw.seriesName,
+      onSaleDate: raw.onSaleDate || null, detailUrl: `https://www.marvel.com/comics/issue/${raw.id}/${slug(raw.title)}`, roles: role ? [role] : [] });
+  });
+  const out = [...byId.values()].sort(cmpIssue);
+  out.forEach(i => { i.groups = new Set(i.roles.map(roleGroup)); i.top = topGroup(i.groups); });
+  return out;
+}
+
+async function loadCreator(id) {
+  id = parseInt(id); if (!id) return;
+  if (scan.running) scan.abort = true;
+  setStatus('Loading career\u2026');
+  try {
+    const d = await fetchAll(`/creators/${id}/issues`, (n, t) => setStatus(`Loading career\u2026 ${n}/${t}`));
+    state.id = id; state.name = d.name; state.all = buildItems(d);
+    state.selected = null; scan.details = new Map(); scan.done = 0; scan.total = 0; scan.error = '';
+    state.all.forEach(i => { try { const v = localStorage.getItem('mro.cc.' + i.id); if (v) scan.details.set(i.id, parseCredits(JSON.parse(v))); } catch {} });
+    try { history.replaceState(null, '', `?creator=${id}`); } catch {}
+    $('#cid').value = id; $('#who').textContent = `${d.name} \u00b7 ID ${id}`;
+    document.title = `${d.name} \u00b7 Creator Explorer`;
+    $('#tlpanel').hidden = false; $('#cpanel').hidden = false;
+    setStatus('');
+    buildFilters(); renderAll();
+  } catch (e) { setStatus(e.message, true); }
+}
+
+/* ---------- filters ---------- */
+function filtered() {
+  const f = state.f; let out = state.all;
+  if (f.hideColl) out = out.filter(i => !isCollected(i));
+  if (f.group) out = out.filter(i => i.groups.has(f.group));
+  const from = parseInt(f.from), to = parseInt(f.to);
+  if (from) out = out.filter(i => (yearOf(i) ?? 9999) >= from);
+  if (to) out = out.filter(i => (yearOf(i) ?? 9999) <= to);
+  const terms = f.series.split('|').map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (terms.length) out = out.filter(i => terms.some(t => (i.seriesName || '').toLowerCase().includes(t)));
+  if (f.min > 1) {
+    const cnt = new Map(); out.forEach(i => cnt.set(i.seriesId, (cnt.get(i.seriesId) || 0) + 1));
+    out = out.filter(i => cnt.get(i.seriesId) >= f.min);
+  }
+  return out;
+}
+
+function buildFilters() {
+  const f = state.f, roles = [...new Set(state.all.flatMap(i => [...i.groups]))];
+  $('#filters').innerHTML = `
+    <label>Role <select data-f="group"><option value="">Any</option>${GORDER.filter(g => roles.includes(g)).map(g => `<option value="${g}" ${f.group === g ? 'selected' : ''}>${GROUPS[g].label}</option>`).join('')}</select></label>
+    <label>From <input type="number" data-f="from" value="${esc(f.from)}" placeholder="year"></label>
+    <label>To <input type="number" data-f="to" value="${esc(f.to)}" placeholder="year"></label>
+    <label>Series contains <input type="text" data-f="series" value="${esc(f.series)}" placeholder="avengers | infinity"></label>
+    <label>Min issues per series <input type="number" data-f="min" min="1" value="${f.min}"></label>
+    <label><input type="checkbox" data-f="hideColl" ${f.hideColl ? 'checked' : ''}> Hide collected editions</label>`;
+  $('#legend').innerHTML = GORDER.map(g => `<span><i style="background:${GROUPS[g].color}"></i>${GROUPS[g].label}</span>`).join('') +
+    '<span style="color:var(--muted)">Dot colour = the creator\u2019s role on that issue. Click a dot to open the issue.</span>';
+  $('#cfilters').innerHTML = `<span style="color:var(--muted)">Include:</span>${GORDER.map(g => `<label><input type="checkbox" data-g="${g}" ${state.c.groups.has(g) ? 'checked' : ''}><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${GROUPS[g].color}"></i> ${GROUPS[g].label}s</label>`).join('')}
+    <label>Show top <input type="number" data-c="top" min="5" max="40" value="${state.c.top}"> people</label>
+    <label><input type="checkbox" data-c="links" ${state.c.links ? 'checked' : ''}> Links between collaborators</label>`;
+}
+
+let ft;
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.f) {
+    state.f[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.dataset.f === 'min' ? Math.max(1, parseInt(t.value) || 1) : t.value;
+    clearTimeout(ft); ft = setTimeout(renderAll, t.type === 'checkbox' || t.tagName === 'SELECT' ? 0 : 250);
+  } else if (t.dataset.g) {
+    t.checked ? state.c.groups.add(t.dataset.g) : state.c.groups.delete(t.dataset.g); renderCollab();
+  } else if (t.dataset.c) {
+    state.c[t.dataset.c] = t.type === 'checkbox' ? t.checked : Math.max(5, Math.min(40, parseInt(t.value) || 18));
+    clearTimeout(ft); ft = setTimeout(renderCollab, 250);
+  }
+});
+
+/* ---------- rendering: orchestrator ---------- */
+function renderAll() { renderStats(); renderHist(); renderTimeline(); renderScanBar(); renderCollab(); }
+
+function renderStats() {
+  const items = filtered(), series = new Set(items.map(i => i.seriesId));
+  const ys = items.map(yearOf).filter(Boolean), byYear = new Map();
+  ys.forEach(y => byYear.set(y, (byYear.get(y) || 0) + 1));
+  const busy = [...byYear.entries()].sort((a, b) => b[1] - a[1])[0];
+  const gc = {}; items.forEach(i => gc[i.top] = (gc[i.top] || 0) + 1);
+  const topG = Object.entries(gc).sort((a, b) => b[1] - a[1])[0];
+  const st = (b, s) => `<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`;
+  $('#stats').innerHTML = st(items.length === state.all.length ? items.length : `${items.length}/${state.all.length}`, 'issues shown') + st(series.size, 'series')
+    + st(ys.length ? `${Math.min(...ys)}\u2013${Math.max(...ys)}` : '\u2013', 'active years')
+    + st(busy ? `${busy[0]} (${busy[1]})` : '\u2013', 'busiest year') + st(topG ? GROUPS[topG[0]].label : '\u2013', 'main role');
+}
+
+function renderHist() {
+  const items = filtered().filter(i => yearOf(i)), el = $('#hist');
+  if (!items.length) { el.innerHTML = ''; return; }
+  const ys = items.map(yearOf), y0 = Math.min(...ys), y1 = Math.max(...ys), n = y1 - y0 + 1;
+  const W = Math.max(280, Math.round(el.clientWidth - 28) || 1000), H = 100, pad = 4, bw = Math.min(64, (W - 2 * pad) / n);
+  const cnt = new Map(); items.forEach(i => { const y = yearOf(i); if (!cnt.has(y)) cnt.set(y, {}); const c = cnt.get(y); c[i.top] = (c[i.top] || 0) + 1; });
+  const max = Math.max(...[...cnt.values()].map(c => Object.values(c).reduce((a, b) => a + b, 0)));
+  let svg = '';
+  const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(W / 36))));
+  for (let y = y0; y <= y1; y++) {
+    const c = cnt.get(y) || {}; let yy = H - 18;
+    GORDER.forEach(g => { if (!c[g]) return; const h = (c[g] / max) * (H - 30); yy -= h;
+      svg += `<rect x="${pad + (y - y0) * bw + 1}" y="${yy}" width="${Math.max(1, bw - 2)}" height="${h}" fill="${GROUPS[g].color}"><title>${y}: ${c[g]} as ${GROUPS[g].label.toLowerCase()}</title></rect>`; });
+    if ((y - y0) % step === 0) svg += `<text x="${pad + (y - y0) * bw + bw / 2}" y="${H - 4}" font-size="11" text-anchor="middle" fill="#6b645a">${y}</text>`;
+  }
+  el.innerHTML = `<h3>Issues per year</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Issues per year, from ${y0} to ${y1}">${svg}</svg>`;
+}
+
+function renderTimeline() {
+  const items = filtered(), el = $('#timeline');
+  const dated = items.filter(i => yearOf(i));
+  if (!dated.length) { el.innerHTML = '<div class="empty"><b>Nothing to show</b>No dated issues match these filters.</div>'; return; }
+  const lanes = new Map();
+  dated.forEach(i => { let l = lanes.get(i.seriesId); if (!l) { l = { id: i.seriesId, name: i.seriesName, items: [] }; lanes.set(i.seriesId, l); } l.items.push(i); });
+  const L = [...lanes.values()].sort((a, b) => dkey(a.items[0]).localeCompare(dkey(b.items[0])) || a.name.localeCompare(b.name));
+  const y0 = Math.min(...dated.map(yearOf)), y1 = Math.max(...dated.map(yearOf)) + 1, span = y1 - y0;
+  const labelW = window.innerWidth < 700 ? 120 : 220, avail = Math.max(window.innerWidth < 700 ? 240 : 500, Math.min(window.innerWidth, 1320) - labelW - (window.innerWidth < 700 ? 40 : 80));
+  const ppy = Math.max(16, Math.min(70, Math.floor(avail / span))), W = Math.max(avail, span * ppy) + 40, RH = 26;
+  const x = i => (yfrac(i.onSaleDate) - y0) * ppy + 24;
+  const tickStep = ppy >= 30 ? 1 : ppy * 2 >= 30 ? 2 : ppy * 5 >= 30 ? 5 : 10;
+  let axis = '', grid = '';
+  for (let y = y0; y <= y1; y += 1) {
+    const xx = (y - y0) * ppy + 24;
+    grid += `<line x1="${xx}" x2="${xx}" y1="0" y2="${L.length * RH}" stroke="${(y - y0) % tickStep === 0 ? '#d9d1c1' : '#eee7d6'}"/>`;
+    if ((y - y0) % tickStep === 0) axis += `<text x="${xx}" y="18" font-size="11.5" font-weight="600" text-anchor="middle" fill="#16130f">${y}</text>`;
+  }
+  let stripes = '', bars = '', dots = '';
+  L.forEach((l, r) => {
+    const cy = r * RH + RH / 2;
+    if (r % 2) stripes += `<rect x="0" y="${r * RH}" width="${W}" height="${RH}" fill="#faf6ea"/>`;
+    const xs = l.items.map(x);
+    bars += `<line x1="${Math.min(...xs)}" x2="${Math.max(...xs)}" y1="${cy}" y2="${cy}" stroke="#d9d1c1" stroke-width="7" stroke-linecap="round"/>`;
+    l.items.forEach(i => {
+      dots += `<a href="${esc(i.detailUrl)}" target="_blank" rel="noopener"><circle cx="${x(i)}" cy="${cy}" r="4.6" fill="${GROUPS[i.top].color}" stroke="#fffdf8" stroke-width="1"><title>${esc(i.title)} \u2014 ${fmtDate(i.onSaleDate)} \u2014 ${esc(i.roles.join(', ') || 'credited')}</title></circle></a>`;
+    });
+  });
+  el.innerHTML = `<div class="tl-scroll" style="--lw:${labelW}px"><div style="width:${labelW + W}px">
+    <div class="tl-axis"><div class="tl-corner">${L.length} series</div><svg width="${W}" height="26" aria-hidden="true">${axis}</svg></div>
+    <div class="tl-body"><div class="tl-labels">${L.map(l => `<div class="tl-label" title="${esc(l.name)} (${l.items.length} issues)">${esc(l.name)} <small>${l.items.length}</small></div>`).join('')}</div>
+    <svg width="${W}" height="${L.length * RH}" role="img" aria-label="Timeline of ${L.length} series">${stripes}${grid}${bars}${dots}</svg></div></div></div>`;
+}
+
+/* ---------- credits scan ---------- */
+const parseCredits = flat => { const m = new Map(); flat.forEach(([id, name, role]) => { let c = m.get(id); if (!c) m.set(id, c = { id, name, roles: [] }); if (role && !c.roles.includes(role)) c.roles.push(role); }); return [...m.values()]; };
+
+function sampleIds(items, depth) {
+  const S = new Map(); items.forEach(i => { if (!S.has(i.seriesId)) S.set(i.seriesId, []); S.get(i.seriesId).push(i); });
+  const series = [...S.values()].sort((a, b) => b.length - a.length);
+  const k = depth === 'first' ? 1 : depth === 'three' ? 3 : Infinity;
+  const picks = series.map(arr => { const n = arr.length, kk = Math.min(k, n); if (kk === n) return arr.slice();
+    return Array.from({ length: kk }, (_, j) => arr[kk === 1 ? 0 : Math.round(j * (n - 1) / (kk - 1))]); });
+  const order = [], maxLen = Math.max(0, ...picks.map(p => p.length));
+  for (let p = 0; p < maxLen; p++) picks.forEach(arr => { if (arr[p]) order.push(arr[p].id); });
+  return order;
+}
+
+function renderScanBar() {
+  const items = filtered(), ids = sampleIds(items, state.c.depth), todo = ids.filter(id => !scan.details.has(id));
+  const mins = Math.ceil(todo.length / 55);
+  const bar = $('#scanbar'), pct = scan.total ? (scan.done / scan.total) * 100 : 0;
+  bar.innerHTML = `<label>Depth <select id="depth"><option value="first" ${state.c.depth === 'first' ? 'selected' : ''}>1 issue per series (fastest)</option>
+      <option value="three" ${state.c.depth === 'three' ? 'selected' : ''}>3 issues per series</option><option value="all" ${state.c.depth === 'all' ? 'selected' : ''}>Every issue (slow, exact)</option></select></label>
+    <span id="scaninfo">${ids.length} issues to sample, ${todo.length} not yet fetched${todo.length ? ` \u00b7 about ${mins} min at the API\u2019s 60/min limit` : ''}</span>
+    <button class="btn" id="btn-scan" ${scan.running || !items.length ? 'disabled' : ''}>${todo.length ? 'Scan credits' : 'Refresh graph'}</button>
+    <button class="btn ghost" id="btn-stop" ${scan.running ? '' : 'disabled'}>Stop</button>
+    <div class="bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+    <span id="scanerr" style="color:var(--red-d);font-weight:600">${esc(scan.error)}</span>`;
+}
+document.addEventListener('change', e => { if (e.target.id === 'depth') { state.c.depth = e.target.value; renderScanBar(); } });
+document.addEventListener('click', e => {
+  if (e.target.id === 'btn-scan') runScan();
+  if (e.target.id === 'btn-stop') scan.abort = true;
+});
+
+async function runScan() {
+  if (scan.running) return;
+  const ids = sampleIds(filtered(), state.c.depth).filter(id => !scan.details.has(id));
+  scan.running = true; scan.abort = false; scan.done = 0; scan.total = ids.length; scan.error = '';
+  renderScanBar();
+  const myCreator = state.id;
+  for (const id of ids) {
+    if (scan.abort || state.id !== myCreator) break;
+    try {
+      const d = await api(`/issues/${id}`);
+      const flat = (d.creators || []).map(c => [c.id, c.name, c.role]);
+      try { localStorage.setItem('mro.cc.' + id, JSON.stringify(flat)); } catch {}
+      scan.details.set(id, parseCredits(flat));
+    } catch (e) { if (e.status === 404) { scan.details.set(id, []); } else { scan.error = e.message; break; } }
+    scan.done++;
+    const pct = (scan.done / scan.total) * 100; const i = $('#scanbar .bar i'); if (i) i.style.width = pct + '%';
+    if (scan.done % 6 === 0) renderCollab();
+  }
+  scan.running = false; renderScanBar(); renderCollab();
+}
+
+/* ---------- collaboration model ---------- */
+function computeCollab(items) {
+  const S = new Map();
+  items.forEach(i => { let s = S.get(i.seriesId); if (!s) S.set(i.seriesId, s = { name: i.seriesName, n: 0, sampled: [] }); s.n++; const cr = scan.details.get(i.id); if (cr) s.sampled.push(cr); });
+  const people = new Map(), pairs = new Map(); let scannedIssues = 0;
+  const inc = c => c.roles.filter(r => state.c.groups.has(roleGroup(r)));
+  for (const [sid, s] of S) {
+    const k = s.sampled.length; if (!k) continue; scannedIssues += k; const w = s.n / k;
+    for (const cr of s.sampled) {
+      const ppl = cr.filter(c => c.id !== state.id && inc(c).length);
+      for (const c of ppl) {
+        let p = people.get(c.id); if (!p) people.set(c.id, p = { id: c.id, name: c.name, est: 0, roles: new Map(), series: new Map() });
+        p.est += w; inc(c).forEach(r => p.roles.set(r, (p.roles.get(r) || 0) + w));
+        const ss = p.series.get(sid) || { name: s.name, est: 0 }; ss.est += w; p.series.set(sid, ss);
+      }
+      for (let a = 0; a < ppl.length; a++) for (let b = a + 1; b < ppl.length; b++) {
+        const key = ppl[a].id < ppl[b].id ? ppl[a].id + '|' + ppl[b].id : ppl[b].id + '|' + ppl[a].id;
+        pairs.set(key, (pairs.get(key) || 0) + w);
+      }
+    }
+  }
+  people.forEach(p => { const gc = {}; p.roles.forEach((v, r) => { const g = roleGroup(r); gc[g] = (gc[g] || 0) + v; }); p.group = Object.entries(gc).sort((a, b) => b[1] - a[1])[0][0]; });
+  return { people, pairs, scannedIssues, exact: scannedIssues === items.length, total: items.length };
+}
+
+function layout(nodes, edges, W, H, sc = 1, small = false) {
+  const n = nodes.length, cx = W / 2, cy = H / 2, idx = new Map(nodes.map((p, i) => [p.id, i]));
+  nodes.forEach((p, i) => {
+    if (p.center) { p.x = cx; p.y = cy; } else { const a = ((i - 1) / Math.max(1, n - 1)) * Math.PI * 2; const r = Math.min(W, H) * 0.33; p.x = cx + r * Math.cos(a); p.y = cy + r * Math.sin(a) * 0.85; }
+    p.vx = 0; p.vy = 0;
+  });
+  const N = 450;
+  for (let it = 0; it < N; it++) {
+    const t = 1 - it / N;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const a = nodes[i], b = nodes[j]; let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+      if (d2 < 0.01) { dx = (i % 3) - 1 + 0.1; dy = (j % 3) - 1 + 0.1; d2 = dx * dx + dy * dy; }
+      const d = Math.sqrt(d2), f = (4200 * sc * sc / d2) * t + 0.15, fx = dx / d * f, fy = dy / d * f;
+      a.vx -= fx; a.vy -= fy; b.vx += fx; b.vy += fy;
+      const min = a.r + b.r + 18; if (d < min) { const push = (min - d) * 0.4; a.vx -= dx / d * push; a.vy -= dy / d * push; b.vx += dx / d * push; b.vy += dy / d * push; }
+    }
+    for (const e of edges) {
+      const a = nodes[idx.get(e.a)], b = nodes[idx.get(e.b)], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const f = (d - e.len) * e.k; a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+    }
+    for (const p of nodes) {
+      if (p.center) continue;
+      p.vx += (cx - p.x) * 0.003; p.vy += (cy - p.y) * 0.004; p.vx *= 0.82; p.vy *= 0.82; p.x += p.vx; p.y += p.vy;
+      const mx = small ? 52 : 60; p.x = Math.max(mx, Math.min(W - mx, p.x)); p.y = Math.max(34, Math.min(H - 40, p.y));
+    }
+  }
+}
+
+const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '\u2026' : s;
+let model = null, lastGraphW = 0;
+
+function renderCollab() {
+  if (!state.id) return;
+  const items = filtered(), gEl = $('#graph'), rEl = $('#rank');
+  const cw = Math.round(gEl.clientWidth) || 760, W = Math.max(300, Math.min(760, cw)), small = W < 520;
+  const H = small ? Math.round(W * 1.3) : 520, sc = Math.min(1, Math.min(W, H) / 520);
+  lastGraphW = cw;
+  model = computeCollab(items);
+  const ranked = [...model.people.values()].sort((a, b) => b.est - a.est);
+  if (!ranked.length) {
+    gEl.innerHTML = `<div class="empty"><b>${scan.running ? 'Scanning\u2026' : 'No collaborators yet'}</b>${scan.running ? 'Results appear here as credits arrive.' : 'Press Scan credits. Each issue needs one API request, so start with the fastest depth.'}</div>`;
+    rEl.innerHTML = ''; $('#selcard').innerHTML = ''; return;
+  }
+  const top = ranked.slice(0, state.c.top), maxW = top[0].est, ids = new Set(top.map(p => p.id));
+  const nodes = [{ id: state.id, name: state.name, center: true, r: 22, x: 0, y: 0 }]
+    .concat(top.map(p => ({ id: p.id, name: p.name, group: p.group, w: p.est, r: 7 + 13 * Math.sqrt(p.est / maxW) })));
+  const edges = top.map(p => ({ a: state.id, b: p.id, w: p.est, len: (190 - 110 * (p.est / maxW)) * sc, k: 0.035, center: true }));
+  let maxPair = 0; const pairList = [];
+  model.pairs.forEach((w, key) => { const [a, b] = key.split('|').map(Number); if (ids.has(a) && ids.has(b)) { pairList.push({ a, b, w }); maxPair = Math.max(maxPair, w); } });
+  if (state.c.links) pairList.filter(e => e.w >= Math.max(1.5, maxPair * 0.12)).forEach(e => edges.push({ ...e, len: (150 - 60 * (e.w / maxPair)) * sc, k: 0.012, center: false }));
+  layout(nodes, edges, W, H, sc, small);
+  const byId = new Map(nodes.map(n => [n.id, n])), maxE = Math.max(...edges.map(e => e.w), 1);
+  const nb = new Map(); edges.forEach(e => { (nb.get(e.a) || nb.set(e.a, new Set()).get(e.a)).add(e.b); (nb.get(e.b) || nb.set(e.b, new Set()).get(e.b)).add(e.a); });
+  const sel = state.selected;
+  const edgeSvg = edges.map(e => { const a = byId.get(e.a), b = byId.get(e.b);
+    return `<line class="edge" data-a="${e.a}" data-b="${e.b}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${e.center ? '#16130f' : '#a89f8a'}" stroke-opacity="${e.center ? .55 : .5}" stroke-width="${(e.center ? 1.2 + 4 * e.w / maxE : 1 + 2.5 * e.w / maxE).toFixed(2)}"/>`; }).join('');
+  const nodeSvg = nodes.map(n => `<g class="node" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(n.name)}${n.center ? ' (centre)' : `, about ${Math.round(n.w)} shared issues`}" transform="translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})">
+    <circle r="${n.r.toFixed(1)}" fill="${n.center ? '#16130f' : GROUPS[n.group].color}"/>
+    <text y="${(n.r + 13).toFixed(1)}" text-anchor="middle" ${n.center ? 'font-size="14" style="font-weight:700"' : ''}>${esc(trunc(n.name, small ? (n.center ? 20 : 15) : (n.center ? 26 : 22)))}</text></g>`).join('');
+  gEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Collaboration graph for ${esc(state.name)}">${edgeSvg}${nodeSvg}</svg>`;
+
+  const pre = model.exact ? '' : '\u2248\u00a0';
+  rEl.innerHTML = `<li style="padding:8px 12px;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line)">${model.exact ? 'Exact counts from every issue shown.' : `Estimated from ${model.scannedIssues} sampled of ${model.total} issues. Small samples can mislead; use \u201cEvery issue\u201d for exact counts.`} Shared issues with ${esc(state.name)}:</li>` +
+    top.map((p, i) => `<li><button data-pick="${p.id}" aria-pressed="${sel === p.id}"><span class="n">${i + 1}</span>
+      <span class="nm"><b>${esc(p.name)}</b><span style="font-size:12px;color:var(--muted)">${esc([...p.roles.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(r => r[0]).join(', '))}</span><div class="meter"><i style="width:${(p.est / maxW * 100).toFixed(0)}%;background:${GROUPS[p.group].color}"></i></div></span>
+      <span class="cnt">${pre}${Math.round(p.est)}</span></button></li>`).join('');
+  graphState = { nb, byId, top };
+  renderCard();
+}
+let graphState = null;
+
+function renderCard() {
+  const el = $('#selcard'), id = state.selected;
+  if (!id || !model || !model.people.has(id)) { el.innerHTML = '<div class="card"><span class="hint">Click a person in the graph or list to see what they worked on with this creator.</span></div>'; markSelection(); return; }
+  const p = model.people.get(id), pre = model.exact ? '' : '\u2248\u00a0';
+  const ser = [...p.series.values()].sort((a, b) => b.est - a.est).slice(0, 6);
+  el.innerHTML = `<div class="card"><h3>${esc(p.name)}</h3>
+    <div>${pre}${Math.round(p.est)} shared issues \u00b7 ${esc([...p.roles.keys()].slice(0, 3).join(', '))}</div>
+    <ul>${ser.map(s => `<li>${esc(s.name)} <span style="color:var(--muted)">${pre}${Math.round(s.est)}</span></li>`).join('')}</ul>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-plan="${p.id}">Plan next stop</button>
+    <button class="btn ghost sm" data-center="${p.id}">Explore ${esc(p.name)}\u2019s career</button></div></div>`;
+  markSelection();
+}
+
+function markSelection() {
+  const svg = $('#graph svg'); if (!svg || !graphState) return;
+  const sel = state.selected, near = sel ? graphState.nb.get(sel) : null;
+  svg.querySelectorAll('.node').forEach(g => {
+    const id = +g.dataset.id, on = !sel || id === sel || id === state.id && near || (near && near.has(id));
+    g.classList.toggle('dim', !on);
+  });
+  svg.querySelectorAll('.edge').forEach(l => { const a = +l.dataset.a, b = +l.dataset.b; l.classList.toggle('dim', !!sel && a !== sel && b !== sel); });
+  document.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.pick === sel)));
+}
+
+document.addEventListener('click', e => {
+  const n = e.target.closest('.node'), p = e.target.closest('[data-pick]'), c = e.target.closest('[data-center]'), pl = e.target.closest('[data-plan]');
+  if (pl) return openPlan(+pl.dataset.plan);
+  if (n && +n.dataset.id !== state.id) { state.selected = state.selected === +n.dataset.id ? null : +n.dataset.id; renderCard(); }
+  else if (p) { state.selected = +p.dataset.pick; renderCard(); }
+  else if (c) { Object.assign(state.f, { group: '', from: '', to: '', series: '', min: 1 }); loadCreator(c.dataset.center); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+});
+/* ---------- next stop planner ---------- */
+let plan = null;
+function groupSeries(items) {
+  const m = new Map();
+  items.forEach(i => { let g = m.get(i.seriesId); if (!g) m.set(i.seriesId, g = { sid: i.seriesId, name: i.seriesName, items: [], roles: new Set() }); g.items.push(i); i.roles.forEach(r => g.roles.add(r)); });
+  const out = [...m.values()]; out.forEach(g => { g.items.sort(cmpIssue); g.first = g.items[0]; g.last = g.items[g.items.length - 1]; });
+  return out;
+}
+const span = g => { const a = yearOf(g.first), b = yearOf(g.last); return a && b ? (a === b ? `${a}` : `${a}\u2013${b}`) : 'date TBD'; };
+
+async function openPlan(id) {
+  const dlg = $('#plan'), body = $('#planbody'), p = model && model.people.get(id); if (!p) return;
+  const head = `<button class="btn ghost sm dclose" data-pclose>Close</button><h3>${esc(state.name)} + ${esc(p.name)}</h3>`;
+  body.innerHTML = head + `<p class="hint">Loading ${esc(p.name)}\u2019s career\u2026</p>`; if (!dlg.open) dlg.showModal();
+  try {
+    const d = await fetchAll(`/creators/${id}/issues`);
+    const theirs = buildItems(d).filter(i => !isCollected(i) && yearOf(i));
+    const mine = new Set(state.all.map(i => i.id));
+    const shared = theirs.filter(i => mine.has(i.id)), sharedIds = new Set(shared.map(i => i.id)), sharedSeries = new Set(shared.map(i => i.seriesId));
+    const rest = theirs.filter(i => !sharedIds.has(i.id));
+    const sg = groupSeries(shared);
+    let after = [], before = [], firstD = '', lastD = '';
+    if (shared.length) {
+      firstD = dkey(shared[0]); lastD = dkey(shared[shared.length - 1]);
+      after = groupSeries(rest.filter(i => dkey(i) > lastD)).sort((a, b) => dkey(a.first).localeCompare(dkey(b.first)));
+      before = groupSeries(rest.filter(i => dkey(i) < firstD)).sort((a, b) => dkey(b.last).localeCompare(dkey(a.last)));
+    } else after = groupSeries(rest).sort((a, b) => b.items.length - a.items.length);
+    const afterIds = new Set(after.map(g => g.sid));
+    const big = after.length < 3 ? groupSeries(rest).filter(g => !afterIds.has(g.sid) && g.items.length > 1).sort((a, b) => b.items.length - a.items.length).slice(0, 6) : [];
+    plan = { shared, after: after.slice(0, 8), before: before.slice(0, 6), big };
+    const row = (g, key, n, tagContinue) => `<li class="srow"><div><b>${esc(g.name)}</b>${tagContinue && sharedSeries.has(g.sid) ? '<span class="tagc go">continues your run</span>' : ''}
+      <div class="meta">${span(g)} \u00b7 ${g.items.length} issue${g.items.length > 1 ? 's' : ''} \u00b7 ${esc([...g.roles].slice(0, 2).join(', '))}</div></div>
+      <div class="sbtns"><a class="btn ghost sm" href="${esc(g.first.detailUrl)}" target="_blank" rel="noopener">First issue \u2197</a><button class="btn sm" data-padd="${key}:${n}">Add ${g.items.length}</button></div></li>`;
+    body.innerHTML = head + `<p class="hint">Built by comparing both careers in the API, so the shared list is exact. Collected editions are left out.</p>
+      <h4 style="border-top:0;margin-top:10px;padding-top:0">Together</h4>` +
+      (shared.length ? `<p style="margin:2px 0">${shared.length} issues across ${sg.length} series, ${fmtDate(shared[0].onSaleDate)} to ${fmtDate(shared[shared.length - 1].onSaleDate)}.</p>
+        <ul class="slist">${sg.sort((a, b) => dkey(a.first).localeCompare(dkey(b.first))).slice(0, 8).map(g => `<li class="srow"><div><b>${esc(g.name)}</b><div class="meta">${span(g)} \u00b7 ${g.items.length} shared issue${g.items.length > 1 ? 's' : ''}</div></div></li>`).join('')}</ul>
+        <div style="margin-top:10px"><button class="btn" data-padd="shared:0">Add all ${shared.length} shared issues</button></div>`
+        : `<p>No shared issues found outside collected editions.</p>`) +
+      `<h4>Next stop</h4><p class="hint" style="margin:0">${shared.length ? `${esc(p.name)}\u2019s work after your last shared issue (${fmtDate(shared[shared.length - 1].onSaleDate)}), earliest first.` : `${esc(p.name)}\u2019s biggest runs.`}</p>` +
+      (plan.after.length ? `<ul class="slist">${plan.after.map((g, n) => row(g, 'after', n, true)).join('')}</ul>` : `<p>Nothing later in the API.</p>`) +
+      (plan.big.length ? `<h4>Biggest runs without ${esc(state.name)}</h4><p class="hint" style="margin:0">Not much comes after your shared run, so here is where ${esc(p.name)} spent the most time.</p><ul class="slist">${plan.big.map((g, n) => row(g, 'big', n, false)).join('')}</ul>` : '') +
+      (plan.before.length ? `<h4>Before you met</h4><p class="hint" style="margin:0">Earlier work, most recent first.</p><ul class="slist">${plan.before.map((g, n) => row(g, 'before', n, false)).join('')}</ul>` : '');
+    plan.groups = { after: plan.after, before: plan.before, big: plan.big };
+  } catch (e) { body.innerHTML = head + `<p style="color:var(--red-d)">${esc(e.message)}</p>`; }
+}
+$('#plan').addEventListener('click', e => {
+  const dlg = $('#plan'); if (e.target === dlg) return dlg.close();
+  if (e.target.closest('[data-pclose]')) return dlg.close();
+  const b = e.target.closest('[data-padd]'); if (!b || !plan) return;
+  const [k, n] = b.dataset.padd.split(':');
+  const items = k === 'shared' ? plan.shared : plan.groups[k][+n].items;
+  addToReadingOrder(items, k === 'shared' ? 'shared run' : plan.groups[k][+n].name); b.disabled = true; b.textContent = 'Added \u2713';
+});
+
+document.addEventListener('keydown', e => { const n = e.target.closest && e.target.closest('.node'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); n.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
+
+/* ---------- add to reading order ---------- */
+const KEY = 'marvel-reading-order.v1';
+function addToReadingOrder(items, label) {
+  if (!items.length) return;
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!s || !s.lists || !s.lists[s.current]) s = { current: 'My reading order', lists: { 'My reading order': { items: [], autosort: true, hideRead: false } } };
+  const L = s.lists[s.current], have = new Set(L.items.map(i => i.id)); let n = 0;
+  items.forEach(i => { if (have.has(i.id)) return; have.add(i.id); n++;
+    L.items.push({ id: i.id, title: i.title, issueNumber: i.issueNumber, seriesId: i.seriesId, seriesName: i.seriesName, onSaleDate: i.onSaleDate, unlimitedDate: null, detailUrl: i.detailUrl, read: false }); });
+  if (L.autosort) L.items.sort(cmpIssue);
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { toast('Could not save to this browser.'); return; }
+  toast(n ? `Added ${n} issue${n > 1 ? 's' : ''}${label ? ' (' + esc(label) + ')' : ''} to \u201c${esc(s.current)}\u201d. <a href="index.html">Open list</a>` : 'Those issues are already in your list.');
+}
+$('#btn-addlist').onclick = () => addToReadingOrder(filtered());
+
+/* ---------- boot ---------- */
+$('#f-find').addEventListener('submit', e => { e.preventDefault(); Object.assign(state.f, { group: '', from: '', to: '', series: '', min: 1 }); loadCreator($('#cid').value); });
+const PRESETS = [{ label: 'Jonathan Hickman', id: 11743 }];
+$('#presets').innerHTML = PRESETS.map(p => `<button class="chip" data-load="${p.id}">${esc(p.label)}</button>`).join('');
+$('#presets').addEventListener('click', e => { const b = e.target.closest('[data-load]'); if (b) { Object.assign(state.f, { group: '', from: '', to: '', series: '', min: 1 }); loadCreator(b.dataset.load); } });
+window.addEventListener('resize', (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => { if (!state.id) return; renderTimeline(); renderHist(); if (Math.abs($('#graph').clientWidth - lastGraphW) > 40) renderCollab(); }, 200); }; })());
+if (window.innerWidth < 700) state.c.top = 12;
+document.querySelectorAll('.fdet').forEach(d => d.open = window.innerWidth >= 700);
+updateRate();
+const q = new URLSearchParams(location.search).get('creator'); if (q) loadCreator(q);
+</script>
+</body>
+</html>
