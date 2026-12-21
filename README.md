@@ -14,6 +14,7 @@ Build reading orders for Marvel comics, and explore who made them. Two static pa
 - **Cover thumbnails** in the list. They load as rows scroll into view, one request each, and are remembered in your browser, so each cover is fetched once. They stay under about 40 of the API's 60 requests per minute so searches are never starved. Untick Covers to turn them off.
 - **Pace plan.** Tell it how many issues you read per day or week and it works out a schedule for the issues you have not read yet, with a finish date. Download it as an `.ics` file for Google Calendar, Apple Calendar or Outlook, or copy it as text.
 - A "Where to read" panel for each issue: Marvel Unlimited, library apps, shops and collected editions.
+- **Compare and merge lists.** Pick any two of your lists (for example your own and one a friend shared with you) and see what is only in A, only in B, and in both, matched by issue ID, with a note where the read status differs. Then add the missing issues to either list (with Undo), or create a new list from the merge, the overlap, or either difference. In a merge an issue counts as read if it is read in either list.
 - **Share a list with a link.** Export / import > Copy share link. The whole list is packed into the link itself (about 1.5 KB for 100 issues), so there is no server and nothing is uploaded. Whoever opens it is asked whether to import a copy, and can name it. On phones it opens the native share sheet.
 - Export as Markdown, CSV or JSON, and import JSON back. Keep several named lists.
 - Works on phones, with Find and Reading order tabs.
@@ -57,7 +58,7 @@ The code is released under the [MIT License](LICENSE). The license covers this c
 ## How sharing and offline work
 
 - A share link is `#share=` followed by your list, compressed and base64 encoded. The part after `#` is never sent to any server. Imported and shared data is rebuilt field by field and only marvel.com links are accepted, so a hand-made link cannot inject anything.
-- `sw.js` is a small service worker. Pages load network-first (so a new deploy shows up right away) and fall back to the cached copy offline. Icons and the manifest are served from cache. Calls to the API, fonts and covers are never intercepted.
+- `sw.js` is a small service worker. Pages load network-first and revalidate with the server (so a new deploy shows up on the next load) and fall back to the cached copy offline. Icons and the manifest are served from cache. Calls to the API, fonts and covers are never intercepted.
 - To change the cached file list, edit `SHELL` in `sw.js` and bump `CACHE`.
 
 ## Notes

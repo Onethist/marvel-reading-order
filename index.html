@@ -200,6 +200,19 @@ ol.plan li{padding:7px 10px;border-top:1px dotted var(--line);display:grid;gap:1
 ol.plan li:first-child{border-top:0}
 ol.plan li b{font-size:13px}
 ol.plan li small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmpd{border:2px solid var(--bd);margin:8px 0;background:var(--surface2)}
+.cmpd>summary{cursor:pointer;padding:7px 10px;font-weight:700;font-size:13.5px;list-style:none}
+.cmpd>summary::-webkit-details-marker{display:none}
+.cmpd>summary::before{content:'\25b8 ';color:var(--red)}
+.cmpd[open]>summary::before{content:'\25be '}
+ul.cmpl{list-style:none;margin:0;padding:0;max-height:26vh;overflow:auto}
+ul.cmpl li{display:flex;justify-content:space-between;gap:10px;padding:4px 10px;border-top:1px dotted var(--line);font-size:13.5px}
+ul.cmpl li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ul.cmpl small{color:var(--muted);white-space:nowrap}
+.cmph{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:21px;letter-spacing:.04em;margin:14px 0 2px}
+#cmp .planform select{max-width:100%;min-width:0}
+#cmp .planform input[type=text]{width:min(260px,100%)}
+#cmp-msg{min-height:20px;margin:6px 0 0}
 .mnav{display:none}
 .fdet>summary{display:none}
 @media (max-width:980px){
@@ -356,6 +369,7 @@ footer.site a{color:var(--red-t)}
           <label class="btn ghost sm" style="display:block;margin:0">Import .json<input type="file" id="import" accept="application/json,.json" hidden></label>
         </div>
       </details>
+      <button class="btn ghost sm" id="btn-cmp">Compare / merge</button>
       <button class="btn ghost sm" id="btn-plan">Pace plan</button>
       <button class="btn ghost sm" id="btn-clear">Clear</button>
     </div>
@@ -383,6 +397,29 @@ footer.site a{color:var(--red-t)}
   <div class="plan-sum" id="plan-sum" role="status"></div>
   <ol class="plan" id="plan-list"></ol>
   <div class="dactions"><button class="btn" id="plan-ics">Add to calendar (.ics)</button><button class="btn ghost" id="plan-copy">Copy as text</button></div>
+</div></dialog>
+<dialog id="cmp"><div class="dbody">
+  <button class="btn ghost sm dclose" data-act="close">Close</button>
+  <h3>Compare and merge lists</h3>
+  <p class="hint">Issues are matched by their Marvel issue ID, so the same issue counts as shared even if the lists order it differently.</p>
+  <div class="planform">
+    <label>List A <select id="cmp-a"></select></label>
+    <label>List B <select id="cmp-b"></select></label>
+  </div>
+  <div class="plan-sum" id="cmp-sum" role="status"></div>
+  <div id="cmp-body"></div>
+  <div class="hint" id="cmp-msg" role="status"></div>
+  <div class="dactions"><button class="btn ghost" id="cmp-addA">Add missing to A</button><button class="btn ghost" id="cmp-addB">Add missing to B</button></div>
+  <h4 class="cmph">Make a new list</h4>
+  <div class="planform">
+    <label>Contents <select id="cmp-op">
+      <option value="union">Everything in A or B (merge)</option>
+      <option value="both">Only issues in both</option>
+      <option value="aonly">In A but not in B</option>
+      <option value="bonly">In B but not in A</option></select></label>
+    <label>Name <input type="text" id="cmp-name" maxlength="80"></label>
+  </div>
+  <div class="dactions"><button class="btn" id="cmp-make">Create list</button></div>
 </div></dialog>
 <dialog id="ask"><form method="dialog" id="askform">
   <h3 id="asktitle"></h3><p class="hint" id="askmsg"></p>
@@ -1049,6 +1086,87 @@ $('#plan-ics').onclick = () => {
   download(fileName('ics').replace(/\.ics$/, '-plan.ics'), toIcs(p), 'text/calendar'); toast(`Calendar file saved (${p.chunks.length} events). Open it to import.`);
 };
 $('#plan-copy').onclick = async () => toast(await copyText(planText(buildPlan())) ? 'Plan copied.' : 'Copy failed.');
+
+/* ---------- compare and merge lists ---------- */
+let cmpDirty = false, cmpUndo = null;
+function cmpSets() {
+  const A = store.lists[$('#cmp-a').value], B = store.lists[$('#cmp-b').value];
+  if (!A || !B || A === B) return null;
+  const am = new Map(A.items.map(i => [i.id, i])), bm = new Map(B.items.map(i => [i.id, i]));
+  return { A, B, aOnly: A.items.filter(i => !bm.has(i.id)), bOnly: B.items.filter(i => !am.has(i.id)),
+    both: A.items.filter(i => bm.has(i.id)).map(i => ({ a: i, b: bm.get(i.id) })) };
+}
+// Result of the chosen operation. Read marks: read if read in either list. Order: release date, unless every source list is in manual order.
+function cmpResult(op, S) {
+  const either = (a, b) => ({ ...a, read: !!(a.read || b.read) });
+  let items, manual;
+  if (op === 'aonly') { items = S.aOnly.map(i => ({ ...i })); manual = !S.A.autosort; }
+  else if (op === 'bonly') { items = S.bOnly.map(i => ({ ...i })); manual = !S.B.autosort; }
+  else if (op === 'both') { items = S.both.map(x => either(x.a, x.b)); manual = !S.A.autosort; }
+  else {
+    const bm = new Map(S.B.items.map(i => [i.id, i]));
+    items = [...S.A.items.map(i => bm.has(i.id) ? either(i, bm.get(i.id)) : { ...i }), ...S.bOnly.map(i => ({ ...i }))];
+    manual = !S.A.autosort && !S.B.autosort;
+  }
+  if (!manual) items.sort(cmpIssue);
+  return { items, autosort: !manual };
+}
+const cmpSuggest = (op, a, b) => ({ union: `${a} + ${b}`, both: `${a} and ${b} (shared)`, aonly: `${a} minus ${b}`, bonly: `${b} minus ${a}` }[op] || 'Merged list').slice(0, 80);
+function cmpMsg(html) { $('#cmp-msg').innerHTML = html || ''; if (!html) cmpUndo = null; }
+function renderCmp() {
+  const S = cmpSets(), op = $('#cmp-op').value, make = $('#cmp-make'), addA = $('#cmp-addA'), addB = $('#cmp-addB');
+  if (!cmpDirty) $('#cmp-name').value = cmpSuggest(op, $('#cmp-a').value, $('#cmp-b').value);
+  if (!S) {
+    $('#cmp-sum').textContent = 'Pick two different lists.'; $('#cmp-body').innerHTML = '';
+    make.disabled = addA.disabled = addB.disabled = true; make.textContent = 'Create list'; addA.textContent = 'Add missing to A'; addB.textContent = 'Add missing to B'; return;
+  }
+  const differ = S.both.filter(x => !!x.a.read !== !!x.b.read).length;
+  $('#cmp-sum').textContent = `${S.both.length} in both \u00b7 ${S.aOnly.length} only in A \u00b7 ${S.bOnly.length} only in B` + (differ ? ` \u00b7 ${differ} with a different read status` : '');
+  const CAP = 300;
+  const section = (label, arr, open, row) => `<details class="cmpd" ${open && arr.length ? 'open' : ''}><summary>${label} (${arr.length})</summary>`
+    + (arr.length ? `<ul class="cmpl">${arr.slice().sort((x, y) => cmpIssue(x.a || x, y.a || y)).slice(0, CAP).map(row).join('')}${arr.length > CAP ? `<li><span>\u2026and ${arr.length - CAP} more</span></li>` : ''}</ul>` : '<p class="hint" style="padding:0 10px 8px">None.</p>') + '</details>';
+  const one = i => `<li title="${esc(i.title)}"><span>${esc(i.title)}</span><small>${fmtDate(i.onSaleDate)}${i.read ? ' \u00b7 read' : ''}</small></li>`;
+  const pair = x => `<li title="${esc(x.a.title)}"><span>${esc(x.a.title)}</span><small>${!!x.a.read !== !!x.b.read ? `A ${x.a.read ? 'read' : 'unread'} \u00b7 B ${x.b.read ? 'read' : 'unread'}` : fmtDate(x.a.onSaleDate)}</small></li>`;
+  $('#cmp-body').innerHTML = section('Only in A', S.aOnly, true, one) + section('Only in B', S.bOnly, true, one) + section('In both', S.both, false, pair);
+  addA.textContent = `Add ${S.bOnly.length} missing to A`; addA.disabled = !S.bOnly.length;
+  addB.textContent = `Add ${S.aOnly.length} missing to B`; addB.disabled = !S.aOnly.length;
+  const n = cmpResult(op, S).items.length;
+  make.disabled = !n; make.textContent = n ? `Create list (${n} issue${n > 1 ? 's' : ''})` : 'Nothing to create';
+}
+function cmpAddMissing(which) {
+  const S = cmpSets(); if (!S) return;
+  const name = $(which === 'A' ? '#cmp-a' : '#cmp-b').value, L = store.lists[name], items = which === 'A' ? S.bOnly : S.aOnly, snap = L.items.slice();
+  items.forEach(i => L.items.push({ ...i }));
+  if (L.autosort) L.items.sort(cmpIssue);
+  save(); if (name === store.current) { renderList(); syncAdd(); }
+  renderCmp();
+  cmpUndo = () => { L.items = snap; save(); if (name === store.current) { renderList(); syncAdd(); } renderCmp(); cmpMsg(''); };
+  cmpMsg(`Added ${items.length} issue${items.length > 1 ? 's' : ''} to \u201c${esc(name)}\u201d. <button class="btn ghost sm" id="cmp-undo" type="button">Undo</button>`);
+}
+$('#btn-cmp').onclick = () => {
+  const names = Object.keys(store.lists);
+  if (names.length < 2) { toast('You need two lists to compare. Press New to make one, or import a shared list.'); return; }
+  const opts = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('#cmp-a').innerHTML = opts; $('#cmp-b').innerHTML = opts;
+  $('#cmp-a').value = store.current; $('#cmp-b').value = names.find(n => n !== store.current);
+  cmpDirty = false; cmpMsg(''); renderCmp(); $('#cmp').showModal();
+};
+$('#cmp').addEventListener('change', e => { if (e.target.matches('#cmp-a,#cmp-b,#cmp-op')) { cmpMsg(''); renderCmp(); } });
+$('#cmp-name').addEventListener('input', () => { cmpDirty = true; });
+$('#cmp').addEventListener('click', e => {
+  const d = $('#cmp'); if (e.target === d) return d.close();
+  if (e.target.closest('[data-act=close]')) d.close();
+  if (e.target.id === 'cmp-undo' && cmpUndo) cmpUndo();
+});
+$('#cmp-addA').onclick = () => cmpAddMissing('A');
+$('#cmp-addB').onclick = () => cmpAddMissing('B');
+$('#cmp-make').onclick = () => {
+  const S = cmpSets(); if (!S) return;
+  const r = cmpResult($('#cmp-op').value, S); if (!r.items.length) return;
+  const base = ($('#cmp-name').value.trim() || 'Merged list').slice(0, 80); let k = base, n = 2; while (store.lists[k]) k = `${base} (${n++})`;
+  store.lists[k] = { items: r.items, autosort: r.autosort, hideRead: false }; store.current = k; save(); renderList(); syncAdd();
+  $('#cmp').close(); setView('list'); toast(`Created \u201c${k}\u201d with ${r.items.length} issue${r.items.length > 1 ? 's' : ''}.`);
+};
 
 /* detail dialog */
 $('#detail').addEventListener('click', e => {

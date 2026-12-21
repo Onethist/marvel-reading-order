@@ -29,7 +29,8 @@ self.addEventListener('fetch', e => {
     const key = new Request(url.origin + url.pathname);
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      const net = fetch(req).then(res => { if (res && res.ok) cache.put(key, res.clone()); return res; }).catch(() => null);
+      // 'no-cache' revalidates with the server (cheap 304) instead of trusting the browser's 10 minute HTTP cache, so a new deploy shows up on the next load.
+      const net = fetch(req, { cache: 'no-cache' }).then(res => { if (res && res.ok) cache.put(key, res.clone()); return res; }).catch(() => null);
       e.waitUntil(net);
       const res = await Promise.race([net, new Promise(r => setTimeout(() => r(null), 4000))]);
       if (res) return res;
