@@ -136,7 +136,7 @@ ul.irows{list-style:none;margin:0;padding:0}
 .menu .pop .btn{text-align:left}
 ol#list{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:auto;counter-reset:n}
 .row{display:grid;grid-template-columns:30px 14px 22px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--card);position:relative}
-.row::before{counter-increment:n;content:counter(n);font-family:'Bebas Neue',Impact,sans-serif;font-size:20px;color:var(--muted);text-align:right}
+.row::before{content:attr(data-n);font-family:'Bebas Neue',Impact,sans-serif;font-size:20px;color:var(--muted);text-align:right}
 .row.next{background:var(--hilite);box-shadow:inset 5px 0 0 var(--gold)}
 .row.read .tt{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
 .row.drop-before{box-shadow:inset 0 3px 0 var(--red)}
@@ -213,6 +213,14 @@ ul.cmpl small{color:var(--muted);white-space:nowrap}
 #cmp .planform select{max-width:100%;min-width:0}
 #cmp .planform input[type=text]{width:min(260px,100%)}
 #cmp-msg{min-height:20px;margin:6px 0 0}
+.lfilter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)}
+.lfilter[hidden]{display:none}
+.lfilter input{flex:1 1 160px;min-width:0;border:2px solid var(--bd);background:var(--surface);padding:6px 10px;border-radius:0}
+.lfilter select{flex:0 1 220px;min-width:0;max-width:100%;border:2px solid var(--bd);background:var(--surface);padding:6px 8px;border-radius:0}
+.lfilter .lcount{font-size:12.5px;color:var(--muted)}
+ol#list.filtered .handle{visibility:hidden}
+ol#list.filtered .acts [data-act=up],ol#list.filtered .acts [data-act=down]{display:none!important}
+.gapact{display:flex;gap:8px;flex-wrap:wrap;padding:6px 10px}
 .mnav{display:none}
 .fdet>summary{display:none}
 @media (max-width:980px){
@@ -268,6 +276,8 @@ ul.cmpl small{color:var(--muted);white-space:nowrap}
   .acts button,.acts a{width:44px;height:40px;border:1px solid var(--line);background:var(--surface);font-size:17px}
   ol#list{max-height:none;overflow:visible}
   .menu .pop{min-width:min(240px,80vw)}
+  .menu[open]{flex-basis:100%}
+  .menu[open] .pop{position:static;margin-top:6px;box-shadow:none}
   .menu .pop .btn{padding:11px 12px}
   /* dialogs become bottom sheets */
   dialog{max-width:100%;width:100%;margin:auto 0 0 0;max-height:92vh;overflow:auto;box-shadow:none;border-width:3px 0 0 0}
@@ -294,7 +304,7 @@ footer.site a{color:var(--red-t)}
   html,body{height:auto!important;background:#fff!important;color:#000}
   body{background-image:none!important}
   body{display:block;font-size:11pt}
-  header.top,#finder,.panel-head,.progress,.ltools,.mnav,#toasts,footer.site,.acts,.handle,.thumb,dialog{display:none!important}
+  header.top,#finder,.panel-head,.progress,.ltools,.lfilter,.mnav,#toasts,footer.site,.acts,.handle,.thumb,dialog{display:none!important}
   main{display:block;padding:0}
   #listpanel{display:block!important;border:0;box-shadow:none;background:#fff}
   .printhead{display:block;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid #000}
@@ -369,9 +379,21 @@ footer.site a{color:var(--red-t)}
           <label class="btn ghost sm" style="display:block;margin:0">Import .json<input type="file" id="import" accept="application/json,.json" hidden></label>
         </div>
       </details>
-      <button class="btn ghost sm" id="btn-cmp">Compare / merge</button>
-      <button class="btn ghost sm" id="btn-plan">Pace plan</button>
+      <details class="menu" id="tools-menu">
+        <summary>List tools</summary>
+        <div class="pop">
+          <button class="btn ghost sm" id="btn-gap">Find gaps</button>
+          <button class="btn ghost sm" id="btn-cmp">Compare / merge</button>
+          <button class="btn ghost sm" id="btn-plan">Pace plan</button>
+        </div>
+      </details>
       <button class="btn ghost sm" id="btn-clear">Clear</button>
+    </div>
+    <div class="lfilter" id="lfilter" hidden>
+      <input type="search" id="lq" placeholder="Search this list&hellip;" aria-label="Search this list" autocomplete="off">
+      <select id="lseries" aria-label="Filter by series"></select>
+      <span class="lcount" id="lcount" role="status"></span>
+      <button class="btn ghost sm" id="lclear" hidden>Clear filter</button>
     </div>
     <div class="printhead" id="printhead"></div>
     <ol id="list"></ol>
@@ -420,6 +442,17 @@ footer.site a{color:var(--red-t)}
     <label>Name <input type="text" id="cmp-name" maxlength="80"></label>
   </div>
   <div class="dactions"><button class="btn" id="cmp-make">Create list</button></div>
+</div></dialog>
+<dialog id="gap"><div class="dbody">
+  <button class="btn ghost sm dclose" data-act="close">Close</button>
+  <h3>Find gaps</h3>
+  <p class="hint">Looks at each series where this list has two or more issues, and finds issues released between your first and last one that are not in the list yet.</p>
+  <div class="planform"><label><input type="checkbox" id="gap-main" checked> Main numbering only (skip .1 teasers and other extras)</label></div>
+  <div class="dactions"><button class="btn" id="gap-run">Check series</button><button class="btn ghost" id="gap-stop" hidden>Stop</button></div>
+  <div class="plan-sum" id="gap-sum" role="status" hidden></div>
+  <div class="dactions"><button class="btn" id="gap-all" hidden>Add all missing</button></div>
+  <div id="gap-body"></div>
+  <div class="hint" id="gap-msg" role="status"></div>
 </div></dialog>
 <dialog id="ask"><form method="dialog" id="askform">
   <h3 id="asktitle"></h3><p class="hint" id="askmsg"></p>
@@ -817,8 +850,11 @@ function addIssues(items) {
   toast(`Added ${added} issue${added > 1 ? 's' : ''}${skipped ? `, ${skipped} already there` : ''}.`, () => { L.items = snap; save(); renderList(); syncAdd(); });
 }
 
+const lf = { list: null, q: '', series: '' };
+const lfActive = () => !!(lf.q.trim() || lf.series);
 function renderList() {
   const L = cur();
+  if (lf.list !== store.current) { lf.list = store.current; lf.q = ''; lf.series = ''; }
   const sel = $('#listsel');
   sel.innerHTML = Object.keys(store.lists).map(n => `<option ${n === store.current ? 'selected' : ''}>${esc(n)}</option>`).join('');
   $('#autosort').checked = !!L.autosort; $('#hideread').checked = !!L.hideRead;
@@ -832,8 +868,21 @@ function renderList() {
   const ol = $('#list'); ol.classList.toggle('manual', !L.autosort); ol.classList.toggle('covers', prefs.covers); ol.classList.toggle('long', L.items.length > 30);
   $('#showcovers').checked = prefs.covers;
   if (!total) { ol.innerHTML = `<li class="empty"><b>Your list is empty</b>Add issues from the left. With sorting on, they fall into release order automatically.</li>`; return; }
-  const rows = L.items.filter(i => !(L.hideRead && i.read));
-  ol.innerHTML = rows.map(i => `<li class="row ${i.read ? 'read' : ''} ${next && next.id === i.id ? 'next' : ''}" data-id="${i.id}" draggable="${matchMedia('(max-width:980px)').matches ? 'false' : 'true'}">
+  // search and series filter (view only; the list itself is untouched)
+  const bySeries = new Map(); L.items.forEach(i => bySeries.set(i.seriesName, (bySeries.get(i.seriesName) || 0) + 1));
+  if (lf.series && !bySeries.has(lf.series)) lf.series = '';
+  const fb = $('#lfilter'), sSel = $('#lseries'); fb.hidden = total < 6;
+  sSel.innerHTML = '<option value="">All series</option>' + [...bySeries].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([n, c]) => `<option value="${esc(n)}" ${n === lf.series ? 'selected' : ''}>${esc(n)} (${c})</option>`).join('');
+  sSel.hidden = bySeries.size < 2;
+  if ($('#lq').value !== lf.q) $('#lq').value = lf.q;
+  const terms = lf.q.toLowerCase().split(/\s+/).filter(Boolean), active = lfActive();
+  const match = i => (!lf.series || i.seriesName === lf.series) && terms.every(t => `${i.title} ${i.seriesName}`.toLowerCase().includes(t));
+  const rows = L.items.map((i, n) => ({ i, n })).filter(({ i }) => !(L.hideRead && i.read) && match(i));
+  ol.classList.toggle('filtered', active);
+  $('#lcount').textContent = active ? `Showing ${rows.length} of ${total}` : ''; $('#lclear').hidden = !active;
+  if (active) $('#printhead p').textContent += ` \u00b7 showing ${rows.length} (filtered)`;
+  if (!rows.length) { ol.innerHTML = `<li class="empty"><b>${active ? 'No matches' : 'Nothing to show'}</b>${active ? 'No issue in this list matches. Try fewer words or clear the filter.' : 'Everything is read. Untick Hide read to see them.'}</li>`; return; }
+  ol.innerHTML = rows.map(({ i, n }) => `<li class="row ${i.read ? 'read' : ''} ${next && next.id === i.id ? 'next' : ''}" data-id="${i.id}" data-n="${n + 1}" draggable="${matchMedia('(max-width:980px)').matches || active ? 'false' : 'true'}">
     <span class="handle" title="Drag to reorder" aria-hidden="true">\u22ee\u22ee</span>
     <input type="checkbox" data-act="read" ${i.read ? 'checked' : ''} aria-label="Mark ${esc(i.title)} as read">
     ${prefs.covers ? thumbHtml(i) : ''}
@@ -1086,6 +1135,105 @@ $('#plan-ics').onclick = () => {
   download(fileName('ics').replace(/\.ics$/, '-plan.ics'), toIcs(p), 'text/calendar'); toast(`Calendar file saved (${p.chunks.length} events). Open it to import.`);
 };
 $('#plan-copy').onclick = async () => toast(await copyText(planText(buildPlan())) ? 'Plan copied.' : 'Copy failed.');
+
+/* ---------- list search events ---------- */
+let lqT; $('#lq').addEventListener('input', e => { clearTimeout(lqT); lqT = setTimeout(() => { lf.q = e.target.value; renderList(); }, 120); });
+$('#lq').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#lq').value) { e.preventDefault(); lf.q = ''; renderList(); } });
+$('#lseries').addEventListener('change', e => { lf.series = e.target.value; renderList(); });
+$('#lclear').onclick = () => { lf.q = ''; lf.series = ''; renderList(); $('#lq').focus(); };
+$('#tools-menu .pop').addEventListener('click', e => { if (e.target.closest('button')) $('#tools-menu').open = false; });
+
+/* ---------- gap finder ---------- */
+const gap = { running: false, stop: false, series: new Map(), checked: 0, total: 0, skipSingle: 0, skipColl: 0, err: '', ran: false };
+let gapUndo = null;
+function gapTargets() {
+  const by = new Map(); cur().items.forEach(i => { if (!i.seriesId) return; if (!by.has(i.seriesId)) by.set(i.seriesId, []); by.get(i.seriesId).push(i); });
+  const targets = []; let single = 0, coll = 0;
+  by.forEach((arr, sid) => { if (arr.length < 2) single++; else if (isCollected(arr[0])) coll++; else targets.push({ sid, name: arr[0].seriesName }); });
+  return { targets, single, coll };
+}
+// Missing = issues released between your first and last issue of a series that are not in the list.
+function gapCompute() {
+  const have = inList(), mainOnly = $('#gap-main').checked, mine = new Map(), rows = []; let complete = 0;
+  cur().items.forEach(i => { if (!mine.has(i.seriesId)) mine.set(i.seriesId, []); mine.get(i.seriesId).push(i); });
+  gap.series.forEach((S, sid) => {
+    const own = mine.get(sid); if (!own) return;
+    const owned = own.filter(i => !unknownDate(i.onSaleDate)).map(dkey).sort(); if (owned.length < 2) return;
+    const lo = owned[0], hi = owned[owned.length - 1];
+    const cand = S.all.filter(i => !have.has(i.id) && !unknownDate(i.onSaleDate) && (!mainOnly || isMain(i)));
+    const missing = cand.filter(i => dkey(i) >= lo && dkey(i) <= hi).sort(cmpIssue);
+    const outside = cand.length - missing.length;
+    if (missing.length) rows.push({ sid, name: S.name, owns: own.length, missing, outside }); else complete++;
+  });
+  rows.sort((a, b) => b.missing.length - a.missing.length || a.name.localeCompare(b.name));
+  return { rows, complete };
+}
+function gapMsg(html) { $('#gap-msg').innerHTML = html || ''; if (!html) gapUndo = null; }
+function renderGap() {
+  const { targets, single, coll } = gapTargets(), have = gap.series.size > 0;
+  $('#gap-run').disabled = gap.running || !targets.length; $('#gap-run').textContent = have && !gap.running ? 'Check again' : 'Check series';
+  $('#gap-stop').hidden = !gap.running;
+  const sum = $('#gap-sum'), body = $('#gap-body'), all = $('#gap-all');
+  const skipped = [single ? `${single} series with a single issue` : '', coll ? `${coll} collected edition${coll > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
+  if (!targets.length) { sum.hidden = false; sum.textContent = `No series here has two or more issues, so there is nothing to check.${skipped ? ` (${skipped} skipped.)` : ''}`; body.innerHTML = ''; all.hidden = true; return; }
+  if (!have && !gap.running) { sum.hidden = false; sum.textContent = `${targets.length} series to check${skipped ? `, ${skipped} skipped` : ''}. This uses about one API request per series.`; body.innerHTML = ''; all.hidden = true; return; }
+  const { rows, complete } = gapCompute(), n = rows.reduce((t, r) => t + r.missing.length, 0);
+  sum.hidden = false;
+  sum.textContent = (gap.running ? `Checking series ${gap.checked}/${gap.total}\u2026 ` : gap.err ? `${gap.err} ` : '')
+    + (rows.length ? `${n} missing issue${n > 1 ? 's' : ''} in ${rows.length} series.` : `No gaps found${gap.running ? ' so far' : ''}.`)
+    + (complete && !gap.running ? ` ${complete} other series ${complete > 1 ? 'are' : 'is'} complete in your range.` : '') + (skipped && !gap.running ? ` Skipped ${skipped}.` : '');
+  all.hidden = !rows.length || gap.running; all.textContent = `Add all ${n} missing`;
+  body.innerHTML = rows.map(r => `<details class="cmpd"><summary>${esc(r.name)} \u00b7 you have ${r.owns}, missing ${r.missing.length}</summary>
+    <div class="gapact"><button class="btn sm" data-gadd="${r.sid}">Add ${r.missing.length}</button><button class="btn ghost sm" data-gbrowse="${r.sid}">Browse series</button></div>
+    <ul class="cmpl">${r.missing.map(i => `<li title="${esc(i.title)}"><span>${esc(i.title)}</span><small>${fmtDate(i.onSaleDate)}</small></li>`).join('')}</ul>
+    ${r.outside ? `<p class="hint" style="padding:0 10px 8px">${r.outside} more issue${r.outside > 1 ? 's' : ''} of this series fall outside your range.</p>` : ''}</details>`).join('');
+}
+async function gapRun() {
+  if (gap.running) return;
+  const { targets } = gapTargets(); if (!targets.length) return;
+  gap.running = true; gap.stop = false; gap.err = ''; gap.total = targets.length; gap.checked = 0; gap.ran = true; gapMsg(''); renderGap();
+  try {
+    for (const t of targets) {
+      if (gap.stop) break;
+      if (!gap.series.has(t.sid)) { const d = await fetchAll(`/series/${t.sid}/issues`); gap.series.set(t.sid, { name: t.name, all: d.items.map(norm) }); }
+      gap.checked++; renderGap();
+    }
+  } catch (e) { gap.err = e.message; }
+  gap.running = false; renderGap();
+}
+// New issues go in release order, or, in a manual list, right after the closest earlier issue of the same series.
+function gapAdd(items) {
+  const L = cur(), snap = L.items.slice(), have = new Set(L.items.map(i => i.id)); let n = 0;
+  items.slice().sort(cmpIssue).forEach(i => {
+    if (have.has(i.id)) return; have.add(i.id); n++;
+    const { roles, ...rest } = i, it = { ...rest, read: false };
+    if (L.autosort) { L.items.push(it); return; }
+    let at = -1; L.items.forEach((x, k) => { if (x.seriesId === it.seriesId && cmpIssue(x, it) < 0) at = k; });
+    if (at < 0) L.items.push(it); else L.items.splice(at + 1, 0, it);
+  });
+  if (!n) return;
+  if (L.autosort) L.items.sort(cmpIssue);
+  save(); renderList(); syncAdd();
+  gapUndo = () => { L.items = snap; save(); renderList(); syncAdd(); gapMsg(''); renderGap(); };
+  gapMsg(`Added ${n} issue${n > 1 ? 's' : ''} to \u201c${esc(store.current)}\u201d. <button class="btn ghost sm" id="gap-undo" type="button">Undo</button>`);
+  renderGap();
+}
+$('#btn-gap').onclick = () => {
+  if (!cur().items.length) { toast('Add some issues first.'); return; }
+  gapMsg(''); renderGap(); $('#gap').showModal();
+};
+$('#gap-run').onclick = gapRun;
+$('#gap-stop').onclick = () => { gap.stop = true; };
+$('#gap-main').addEventListener('change', renderGap);
+$('#gap-all').onclick = () => gapAdd(gapCompute().rows.flatMap(r => r.missing));
+$('#gap').addEventListener('click', e => {
+  const d = $('#gap'); if (e.target === d) return d.close();
+  if (e.target.closest('[data-act=close]')) return d.close();
+  const add = e.target.closest('[data-gadd]'), br = e.target.closest('[data-gbrowse]');
+  if (add) { const r = gapCompute().rows.find(x => x.sid === +add.dataset.gadd); if (r) gapAdd(r.missing); }
+  if (br) { d.close(); setView('find'); browseSeries(br.dataset.gbrowse); }
+  if (e.target.id === 'gap-undo' && gapUndo) gapUndo();
+});
 
 /* ---------- compare and merge lists ---------- */
 let cmpDirty = false, cmpUndo = null;
