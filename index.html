@@ -138,6 +138,16 @@ ol#list{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:auto;cou
 .row{display:grid;grid-template-columns:30px 14px 22px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--card);position:relative}
 .row::before{content:attr(data-n);font-family:'Bebas Neue',Impact,sans-serif;font-size:20px;color:var(--muted);text-align:right}
 .row.next{background:var(--hilite);box-shadow:inset 5px 0 0 var(--gold)}
+.row.kbd{outline:3px solid var(--ink);outline-offset:-3px}
+#ask .chk{display:flex;gap:8px;align-items:center;font-size:14px}
+#ask .chk input{width:auto}
+#ask .chk[hidden]{display:none}
+.keys{width:100%;border-collapse:collapse;margin:6px 0 4px}
+.keys td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.keys td:first-child{white-space:nowrap;width:1%;padding-right:14px}
+kbd{font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;border:2px solid var(--bd);background:var(--surface2);padding:2px 6px;border-radius:0;box-shadow:0 2px 0 var(--bd)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+@media (hover:none){.linkbtn.kbdonly{display:none}}
 .row.read .tt{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
 .row.drop-before{box-shadow:inset 0 3px 0 var(--red)}
 .row.drop-after{box-shadow:inset 0 -3px 0 var(--red)}
@@ -314,6 +324,7 @@ footer.site a{color:var(--red-t)}
   ol#list.long{column-count:2;column-gap:10mm}
   ol#list .row,ol#list.covers .row{grid-template-columns:26px 16px minmax(0,1fr);gap:6px;padding:3px 0;border-bottom:1px solid #ccc;background:none;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
   .row::before{font-size:13pt;color:#555}
+  .row.kbd{outline:0}
   .row input[type=checkbox]{-webkit-appearance:none;appearance:none;width:13px;height:13px;margin:0;border:1.5px solid #000;background:#fff;display:grid;place-items:center}
   .row input[type=checkbox]:checked::after{content:'\2713';font-size:11px;line-height:1;font-weight:700}
   .tt{white-space:normal;overflow:visible;font-size:10.5pt}
@@ -372,6 +383,7 @@ footer.site a{color:var(--red-t)}
         <div class="pop">
           <button class="btn ghost sm" data-exp="print">Print list</button>
           <button class="btn ghost sm" data-exp="share">Copy share link</button>
+          <button class="btn ghost sm" data-exp="shareprog" title="Also includes which issues you have marked read">Copy link with my progress</button>
           <button class="btn ghost sm" data-exp="copy">Copy as Markdown</button>
           <button class="btn ghost sm" data-exp="md">Download .md</button>
           <button class="btn ghost sm" data-exp="csv">Download .csv</button>
@@ -399,7 +411,7 @@ footer.site a{color:var(--red-t)}
     <ol id="list"></ol>
   </section>
 </main>
-<footer class="site">Unofficial fan project, not affiliated with Marvel Entertainment. Metadata from the community <a href="https://marvel.emreparker.com/" target="_blank" rel="noopener">Marvel Metadata API</a>. Issues open on marvel.com. Marvel and related names are trademarks of their owners.</footer>
+<footer class="site"><button class="linkbtn kbdonly" id="btn-keys" type="button">Keyboard shortcuts (?)</button><br>Unofficial fan project, not affiliated with Marvel Entertainment. Metadata from the community <a href="https://marvel.emreparker.com/" target="_blank" rel="noopener">Marvel Metadata API</a>. Issues open on marvel.com. Marvel and related names are trademarks of their owners.</footer>
 
 <nav class="mnav" aria-label="Sections">
   <button data-view="find" aria-pressed="true">Find issues</button>
@@ -454,9 +466,25 @@ footer.site a{color:var(--red-t)}
   <div id="gap-body"></div>
   <div class="hint" id="gap-msg" role="status"></div>
 </div></dialog>
+<dialog id="keys"><div class="dbody">
+  <button class="btn ghost sm dclose" data-act="close">Close</button>
+  <h3>Keyboard shortcuts</h3>
+  <table class="keys">
+    <tr><td><kbd>/</kbd></td><td>Search this list (or the finder when the list is short)</td></tr>
+    <tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>Move down / up the list. The first <kbd>j</kbd> lands on NEXT UP.</td></tr>
+    <tr><td><kbd>x</kbd></td><td>Mark the selected issue read or unread. With nothing selected, marks NEXT UP as read.</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Open the selected issue&rsquo;s details</td></tr>
+    <tr><td><kbd>o</kbd></td><td>Open the selected issue on marvel.com</td></tr>
+    <tr><td><kbd>t</kbd></td><td>Switch light / dark</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Clear the selection, or the search text</td></tr>
+    <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
+  </table>
+  <p class="hint">Shortcuts pause while you type in a box or while a dialog is open.</p>
+</div></dialog>
 <dialog id="ask"><form method="dialog" id="askform">
   <h3 id="asktitle"></h3><p class="hint" id="askmsg"></p>
   <input id="askinput" type="text" maxlength="80">
+  <label class="chk" id="askchkw" hidden><input type="checkbox" id="askchk"> <span id="askchkl"></span></label>
   <div class="btns"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok" id="askok">OK</button></div>
 </form></dialog>
 <div id="toasts" aria-live="polite"></div>
@@ -582,12 +610,13 @@ function toast(msg, undo) {
   $('#toasts').append(t);
   setTimeout(() => t.remove(), undo ? 8000 : 3500);
 }
-function ask({ title, msg = '', value = null, ok = 'OK' }) {
+function ask({ title, msg = '', value = null, ok = 'OK', check = null }) {
   return new Promise(res => {
     const d = $('#ask'), inp = $('#askinput');
     $('#asktitle').textContent = title; $('#askmsg').textContent = msg;
     inp.style.display = value === null ? 'none' : ''; inp.value = value ?? '';
     $('#askok').textContent = ok;
+    $('#askchkw').hidden = !check; if (check) { $('#askchkl').textContent = check; $('#askchk').checked = true; }
     d.onclose = () => res(d.returnValue === 'ok' ? (value === null ? true : inp.value.trim()) : null);
     d.returnValue = ''; d.showModal(); if (value !== null) inp.select();
   });
@@ -892,6 +921,7 @@ function renderList() {
       <a href="${esc(i.detailUrl)}" target="_blank" rel="noopener" title="Open on marvel.com" aria-label="Open on marvel.com">\u2197</a>
       <button class="x" data-act="remove" title="Remove" aria-label="Remove">\u2715</button></div></li>`).join('');
   observeThumbs();
+  if (kSel !== null) kPaint();   // rows were rebuilt: restore the keyboard highlight
 }
 
 function moveItem(id, toIndex) {
@@ -1055,6 +1085,7 @@ $('.menu .pop').addEventListener('click', async e => {
   const k = b.dataset.exp;
   if (k === 'print') { $('.menu').open = false; setTimeout(() => window.print(), 60); return; }
   if (k === 'share') await shareLink();
+  if (k === 'shareprog') await shareLink(true);
   if (k === 'copy') toast(await copyText(toMarkdown()) ? 'Markdown copied.' : 'Copy failed. Try the .md download.');
   if (k === 'md') download(fileName('md'), toMarkdown(), 'text/markdown');
   if (k === 'csv') download(fileName('csv'), toCsv(), 'text/csv');
@@ -1348,8 +1379,12 @@ function safeItem(i) {
 }
 const b64uEnc = bytes => { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const b64uDec = str => { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; return Uint8Array.from(atob(str), c => c.charCodeAt(0)); };
-async function pack(name, items) {
-  const json = JSON.stringify({ v: 1, n: name, i: items.map(i => [i.id, i.title, i.seriesId, i.seriesName, i.onSaleDate ? i.onSaleDate.slice(0, 10) : '', i.unlimitedDate ? i.unlimitedDate.slice(0, 10) : '']) });
+// Read progress: one bit per item, in list order, packed into bytes (bit 0 of byte 0 is the first item).
+function readBits(items) { const b = new Uint8Array(Math.ceil(items.length / 8)); items.forEach((i, k) => { if (i.read) b[k >> 3] |= 1 << (k & 7); }); return b64uEnc(b); }
+async function pack(name, items, withProgress = false) {
+  const obj = { v: 1, n: name, i: items.map(i => [i.id, i.title, i.seriesId, i.seriesName, i.onSaleDate ? i.onSaleDate.slice(0, 10) : '', i.unlimitedDate ? i.unlimitedDate.slice(0, 10) : '']) };
+  if (withProgress && items.some(i => i.read)) obj.r = readBits(items);
+  const json = JSON.stringify(obj);
   const raw = new TextEncoder().encode(json);
   if (typeof CompressionStream === 'function') {
     const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
@@ -1363,14 +1398,19 @@ async function unpack(code) {
   else if (kind !== 'j.') throw new Error('bad link');
   const d = JSON.parse(new TextDecoder().decode(raw));
   if (!d || d.v !== 1 || !Array.isArray(d.i) || d.i.length > 3000) throw new Error('bad link');
+  let bits = null; if (typeof d.r === 'string' && d.r.length <= 1000) { try { bits = b64uDec(d.r); } catch {} }
   const seen = new Set(), items = [];
-  d.i.forEach(r => { const it = Array.isArray(r) && safeItem({ id: r[0], title: r[1], seriesId: r[2], seriesName: r[3], onSaleDate: r[4], unlimitedDate: r[5] }); if (it && !seen.has(it.id)) { seen.add(it.id); items.push(it); } });
+  d.i.forEach((r, k) => {
+    const it = Array.isArray(r) && safeItem({ id: r[0], title: r[1], seriesId: r[2], seriesName: r[3], onSaleDate: r[4], unlimitedDate: r[5], read: !!(bits && (bits[k >> 3] >> (k & 7)) & 1) });
+    if (it && !seen.has(it.id)) { seen.add(it.id); items.push(it); }
+  });
   if (!items.length) throw new Error('empty');
-  return { name: String(d.n || 'Shared list').replace(/[\u0000-\u001f]/g, '').slice(0, 80), items };
+  return { readCount: items.filter(i => i.read).length, name: String(d.n || 'Shared list').replace(/[\u0000-\u001f]/g, '').slice(0, 80), items };
 }
-async function shareLink() {
+async function shareLink(withProgress = false) {
   const L = cur(); if (!L.items.length) { toast('Nothing to share yet.'); return; }
-  const urlP = pack(store.current, L.items).then(c => `${location.origin}${location.pathname}#share=${c}`);
+  if (withProgress && !L.items.some(i => i.read)) { toast('Mark some issues as read first, or use Copy share link.'); return; }
+  const urlP = pack(store.current, L.items, withProgress).then(c => `${location.origin}${location.pathname}#share=${c}`);
   // Phones: the native share sheet.
   if (navigator.share && matchMedia('(max-width:980px)').matches) {
     try { const url = await urlP; await navigator.share({ title: store.current, text: `${store.current}: ${L.items.length} issues`, url }); return; }
@@ -1384,8 +1424,8 @@ async function shareLink() {
   const url = await urlP;
   if (!ok) ok = await copyText(url);
   if (!ok) { await ask({ title: 'Copy this link', msg: 'Your browser blocked automatic copying. Select the link below and copy it.', value: url, ok: 'Done' }); return; }
-  const kb = (url.length / 1000).toFixed(1);
-  toast(url.length > 8000 ? `Link copied (${kb} KB). It is long, so some apps may cut it. Download .json is safer for big lists.` : `Share link copied (${kb} KB).`);
+  const kb = (url.length / 1000).toFixed(1), what = withProgress ? 'Link with your progress' : 'Share link';
+  toast(url.length > 8000 ? `Link copied (${kb} KB). It is long, so some apps may cut it. Download .json is safer for big lists.` : `${what} copied (${kb} KB).`);
 }
 let sharedBusy = false;
 async function checkShared() {
@@ -1394,20 +1434,75 @@ async function checkShared() {
   const code = location.hash.slice(7);
   const clear = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch {} };
   try {
-    const { name, items } = await unpack(code);
+    const { name, items, readCount } = await unpack(code);
     const dated = items.map(i => i.onSaleDate).filter(Boolean).sort();
     const range = dated.length ? ` From ${fmtDate(dated[0])} to ${fmtDate(dated[dated.length - 1])}.` : '';
-    const pick = await ask({ title: 'Import shared list', msg: `${items.length} issue${items.length > 1 ? 's' : ''}.${range} Name your copy:`, value: name, ok: 'Import' });
+    const pick = await ask({ title: 'Import shared list', msg: `${items.length} issue${items.length > 1 ? 's' : ''}.${range} Name your copy:`, value: name, ok: 'Import', check: readCount ? `Keep the sender\u2019s read marks (${readCount} of ${items.length} read)` : null });
+    const keepRead = readCount && $('#askchk').checked;
     clear();
     if (pick === null) return;
+    if (!keepRead) items.forEach(i => { i.read = false; });
     const base = pick || name; let k = base, n = 2; while (store.lists[k]) k = `${base} (${n++})`;
     store.lists[k] = { items, autosort: false, hideRead: false }; store.current = k; save(); renderList(); syncAdd(); setView('list');
-    toast(`Imported \u201c${k}\u201d.`);
+    toast(`Imported \u201c${k}\u201d${keepRead ? ` with ${readCount} read` : ''}.`);
   } catch { clear(); toast('That share link could not be read.'); }
   finally { sharedBusy = false; }
 }
 window.addEventListener('hashchange', checkShared);
 window.addEventListener('beforeprint', renderList); // refresh the printed date and list
+
+/* ---------- keyboard shortcuts ---------- */
+let kSel = null;
+const kRows = () => $$('#list .row');
+function kPaint(scroll) {
+  kRows().forEach(r => r.classList.toggle('kbd', +r.dataset.id === kSel));
+  if (scroll) { const r = kRows().find(x => +x.dataset.id === kSel); if (r) r.scrollIntoView({ block: 'nearest' }); }
+}
+function kSelect(id) { kSel = id; kPaint(true); }
+window.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target, tag = t && t.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable);
+  if (typing || document.querySelector('dialog[open]')) return;
+  const k = e.key, rows = kRows(), idx = rows.findIndex(r => +r.dataset.id === kSel);
+  const listShown = !!$('#list').offsetParent;
+  if (k === '?') { e.preventDefault(); $('#keys').showModal(); return; }
+  if (k === 't') { e.preventDefault(); $('#btn-theme').click(); return; }
+  if (k === '/') {
+    e.preventDefault();
+    const box = !$('#lfilter').hidden && $('#lq').offsetParent ? $('#lq') : $('#q');
+    if (box && box.offsetParent) { box.focus(); box.select(); } else toast('Open the Find tab or add a few more issues to search.');
+    return;
+  }
+  if (!listShown) return;
+  if (k === 'j' || k === 'k') {
+    e.preventDefault(); if (!rows.length) return;
+    let n;
+    if (idx < 0) n = k === 'j' ? Math.max(0, rows.findIndex(r => r.classList.contains('next'))) : rows.length - 1;
+    else n = Math.max(0, Math.min(rows.length - 1, idx + (k === 'j' ? 1 : -1)));
+    kSelect(+rows[n].dataset.id); return;
+  }
+  if (k === 'Escape') { if (kSel !== null) { kSel = null; kPaint(); } return; }
+  if (k === 'x') {
+    e.preventDefault(); const L = cur();
+    if (idx >= 0) {
+      const it = L.items.find(i => i.id === kSel); if (!it) return;
+      const keep = rows[idx + 1] || rows[idx - 1]; it.read = !it.read; save(); renderList();
+      if (!kRows().some(r => +r.dataset.id === kSel) && keep) kSel = +keep.dataset.id;   // the row left the view (Hide read)
+      kPaint(true);
+    } else {
+      const it = L.items.find(i => !i.read); if (!it) { toast('Everything here is read.'); return; }
+      it.read = true; save(); renderList();
+      toast(`Marked \u201c${it.title}\u201d as read.`, () => { it.read = false; save(); renderList(); });
+    }
+    return;
+  }
+  if (idx < 0) return;
+  if (k === 'Enter') { const b = rows[idx].querySelector('[data-act=detail]'); if (b) { e.preventDefault(); b.click(); } return; }
+  if (k === 'o') { const a = rows[idx].querySelector('a[href]'); if (a) { e.preventDefault(); a.click(); } }
+});
+$('#btn-keys').onclick = () => $('#keys').showModal();
+$('#keys').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-act=close]')) e.currentTarget.close(); });
 
 /* phone: one panel at a time */
 function setView(v) {
