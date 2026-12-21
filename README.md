@@ -17,6 +17,8 @@ Build reading orders for Marvel comics, and explore who made them. Two static pa
 - **Share a list with a link.** Export / import > Copy share link. The whole list is packed into the link itself (about 1.5 KB for 100 issues), so there is no server and nothing is uploaded. Whoever opens it is asked whether to import a copy, and can name it. On phones it opens the native share sheet.
 - Export as Markdown, CSV or JSON, and import JSON back. Keep several named lists.
 - Works on phones, with Find and Reading order tabs.
+- **Dark mode.** Follows your system setting until you press the Light mode / Dark mode button in the header. Your choice is remembered, and both pages use it.
+- **Print view.** Export / import > Print list prints a clean checklist (title, date printed, a tick box per issue, read issues struck through, two columns for long lists). It always prints black on white, even in dark mode. Turn on Hide read first to print only what is left.
 - **Installable and offline-friendly.** Add it to your home screen or install it from the browser (an Install app button appears when your browser supports it). The pages and your lists keep working offline. Loading new data still needs the API.
 
 **Creator explorer** (`explorer.html`)
